@@ -13,6 +13,7 @@
 | 查看真实推理事件 | [推理回放页面](http://81.71.150.26/) |
 | 学习数学公式和 GPU 计算 | [7 个阶段、26 节交互教程](http://81.71.150.26/tutorial.html) |
 | 了解开发中踩过的坑 | [Runtime 落地复盘](docs/runtime-implementation-retrospective.md) |
+| 设计对话引擎的持续倾听与轮次判断 | [三段式语音对话实施方案](docs/conversation-turn-taking-design.md) |
 
 ## 当前实现
 
