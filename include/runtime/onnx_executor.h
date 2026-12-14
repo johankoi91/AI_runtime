@@ -16,7 +16,10 @@ struct OnnxStreamState {
 
 class OnnxExecutor {
  public:
-  explicit OnnxExecutor(const Backend& backend) : backend_(backend) {}
+  explicit OnnxExecutor(const Backend& backend) : backend_(&backend) {}
+  // The caller owns the selected backend and switches only between synchronous runs.
+  void set_backend(const Backend& backend) { backend_ = &backend; }
+  const Backend& backend() const { return *backend_; }
   void prepare(const OnnxGraph& graph);
   void set_trace_sink(TraceSink* sink, std::size_t node_limit = 1024);
 
@@ -35,7 +38,7 @@ class OnnxExecutor {
       std::string_view trace_stage = "hush.onnx") const;
 
  private:
-  const Backend& backend_;
+  const Backend* backend_;
   TraceSink* trace_ = nullptr;
   mutable std::size_t trace_nodes_remaining_ = 0;
   std::unordered_map<const OnnxGraph*, OnnxExecutionPlan> plans_;

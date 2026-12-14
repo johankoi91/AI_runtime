@@ -30,6 +30,11 @@ class HushStreamSession {
       std::vector<StateBinding> encoder_state = {});
   ~HushStreamSession();
 
+  // Switch between completed calls. The selected backend must remain alive until
+  // replaced or the session is destroyed. Audio calls retain their legacy backend
+  // argument for compatibility. Only this method changes where operators run.
+  void set_backend(const Backend& backend);
+
   std::unordered_map<std::string, Tensor> process_encoder(
       const std::unordered_map<std::string, Tensor>& inputs,
       MemoryPool& pool,
@@ -78,7 +83,6 @@ class HushStreamSession {
  private:
   HushFeatures process_features(const AudioFrame& frame);
   const HushModel& model_;
-  const Backend* backend_;
   OnnxExecutor executor_;
   std::vector<StateBinding> encoder_state_bindings_;
   std::unordered_map<std::string, Tensor> state_;

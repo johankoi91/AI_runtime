@@ -6,6 +6,14 @@
 
 ## 从哪里开始
 
+公司 Hackday 已报名 **[声流 Runtime——面向实时语音 AI 模型推理框架](docs/1215/hackday.md)**。两天原型计划用 Hush 和独立 DSP 节点演示变块长接入、双会话隔离、状态重置与有限过载恢复。
+
+[状态感知异构调度](docs/1215/README.md)是底层研究方向。Runtime 根据任务规模、各条执行队列的积压和近期实测耗时，为同一项计算选择 CPU 或 Metal。使用有连续状态的 Hush 和矩阵乘法进行验证。模型与性能实验统一在 M5 Pro Mac mini 上运行。
+
+**[CPU / GPU 选路实测回放](docs/compute-routing/replay.html)** · [调度器设计、结果和局限](docs/compute-routing/README.md) · [C++ 调度接口](include/runtime/compute_scheduler.h)
+
+此前的[语音增强与后台转写](docs/meeting-lab/README.md)保留为应用层参照，比较不同的任务启动间隔。动态后端选择目前由独立实验程序调用，未改变麦克风 App 的默认执行方式。
+
 | 目标 | 入口 |
 | --- | --- |
 | 零基础读懂源码 | [从 0 到 1：8 课源码课程](docs/runtime-from-zero/README.md) |

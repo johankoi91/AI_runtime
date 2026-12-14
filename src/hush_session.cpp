@@ -108,7 +108,7 @@ HushStreamSession::HushStreamSession(
     const HushModel& model,
     const Backend& backend,
     std::vector<StateBinding> encoder_state)
-    : model_(model), backend_(&backend), executor_(backend), encoder_state_bindings_(std::move(encoder_state)),
+    : model_(model), executor_(backend), encoder_state_bindings_(std::move(encoder_state)),
       frontend_(model.config) {
   model_.config.validate();
   executor_.prepare(model_.encoder);
@@ -132,13 +132,20 @@ HushStreamSession::HushStreamSession(
 }
 
 HushStreamSession::~HushStreamSession() {
-  if (trace_) backend_->set_trace_sink(nullptr);
+  if (trace_) executor_.backend().set_trace_sink(nullptr);
+}
+
+void HushStreamSession::set_backend(const Backend& backend) {
+  if (&executor_.backend() == &backend) return;
+  if (trace_) executor_.backend().set_trace_sink(nullptr);
+  executor_.set_backend(backend);
+  if (trace_) backend.set_trace_sink(active_trace());
 }
 
 void HushStreamSession::set_trace_sink(TraceSink* sink) {
   trace_ = sink;
   executor_.set_trace_sink(sink);
-  backend_->set_trace_sink(sink);
+  executor_.backend().set_trace_sink(sink);
   if (trace_) trace_->emit("hush.session", "session_ready",
       "model=hush sr=" + std::to_string(model_.config.sample_rate) +
       " hop=" + std::to_string(model_.config.hop_size) +
@@ -288,8 +295,9 @@ AudioFrame HushStreamSession::process_audio(
     }
   }
   trace_batch_enabled_ = frame_index_ < 3 || frame_index_ % 100 == 0;
-  if (trace_) backend_->set_trace_sink(active_trace());
-  TraceSpan trace(active_trace(), "hush.batch", "frames=1 frame_start=" + std::to_string(audio_frames_));
+  if (trace_) executor_.backend().set_trace_sink(active_trace());
+  TraceSpan trace(active_trace(), "hush.batch", "backend=" + std::string(executor_.backend().name()) +
+                  " frames=1 frame_start=" + std::to_string(audio_frames_));
   const HushFeatures features = process_features(frame);
   Tensor erb = features.erb;
   Tensor df = features.df;
@@ -355,11 +363,11 @@ std::vector<AudioFrame> HushStreamSession::process_audio_batch(
     const std::string& erb_input_name,
     const std::string& df_input_name,
     const std::string& mask_output_name,
-    const Backend& backend,
+    const Backend& /*backend*/,
     MemoryPool& pool) {
   trace_batch_enabled_ = frame_index_ < 3 || frame_index_ % (frames.size() > 1 ? 4 : 100) == 0;
-  if (trace_) backend_->set_trace_sink(active_trace());
-  TraceSpan trace(active_trace(), "hush.batch", "backend=" + std::string(backend.name()) +
+  if (trace_) executor_.backend().set_trace_sink(active_trace());
+  TraceSpan trace(active_trace(), "hush.batch", "backend=" + std::string(executor_.backend().name()) +
                   " frames=" + std::to_string(frames.size()) +
                   " frame_start=" + std::to_string(audio_frames_));
   if (frames.empty() || frames.size() > 32) throw std::invalid_argument("Hush batch must contain 1..32 frames");

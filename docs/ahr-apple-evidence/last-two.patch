@@ -1,0 +1,10 @@
+--- a/src/hush_session.cpp
++++ b/src/hush_session.cpp
+@@ -412,6 +412,7 @@
+   std::vector<AudioFrame> outputs;
+   outputs.reserve(frames.size());
+   for (std::size_t time = 0; time < frames.size(); ++time) {
++    if (expired_mode==6 && time+2<time_steps) {push_df(spectra[time]); continue;}
+     if (expired_mode==5 && time+1<time_steps) {push_df(spectra[time]); continue;}
+     const std::size_t bands = mask_sequence.shape().back();
+     std::vector<float> mask_values(bands);

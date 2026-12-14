@@ -418,23 +418,23 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
       }
       if (node.op_type == "Add") {
         dispatched = lhs.shape() == rhs.shape();
-        output = lhs.shape() == rhs.shape() ? backend_.add(lhs, rhs, pool) : broadcast_add(lhs, rhs, pool);
+        output = lhs.shape() == rhs.shape() ? backend_->add(lhs, rhs, pool) : broadcast_add(lhs, rhs, pool);
       }
       else if (node.op_type == "Mul") {
         dispatched = lhs.shape() == rhs.shape();
-        output = lhs.shape() == rhs.shape() ? backend_.mul(lhs, rhs, pool) : broadcast_mul(lhs, rhs, pool);
+        output = lhs.shape() == rhs.shape() ? backend_->mul(lhs, rhs, pool) : broadcast_mul(lhs, rhs, pool);
       }
       else if (lhs.rank() == 3) output = batched_matmul(lhs, rhs, pool);
       else {
         dispatched = true;
-        output = backend_.matmul(lhs, rhs, pool);
+        output = backend_->matmul(lhs, rhs, pool);
       }
     } else if (node.op_type == "Relu" || node.op_type == "Sigmoid" || node.op_type == "Tanh") {
       if (node.inputs.size() != 1) throw std::runtime_error("activation node requires one input");
       const Tensor& input = lookup(tensors, node.inputs[0]);
       dispatched = true;
-      output = node.op_type == "Relu" ? backend_.relu(input, pool)
-          : node.op_type == "Sigmoid" ? backend_.sigmoid(input, pool) : backend_.tanh(input, pool);
+      output = node.op_type == "Relu" ? backend_->relu(input, pool)
+          : node.op_type == "Sigmoid" ? backend_->sigmoid(input, pool) : backend_->tanh(input, pool);
     } else if (node.op_type == "Conv") {
       if (node.inputs.size() < 2 || node.inputs.size() > 3) throw std::runtime_error("Conv input count unsupported");
       Tensor input = contiguous_copy(lookup(tensors, node.inputs[0]), pool);
@@ -459,7 +459,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
       if (pads[0] != pads[2] || pads[1] != pads[3]) throw std::runtime_error("asymmetric Conv padding is unsupported");
       try {
         dispatched = true;
-        output = backend_.conv2d(input, weights, bias, static_cast<std::size_t>(strides[0]),
+        output = backend_->conv2d(input, weights, bias, static_cast<std::size_t>(strides[0]),
                                  static_cast<std::size_t>(strides[1]), static_cast<std::size_t>(pads[0]),
                                  static_cast<std::size_t>(pads[1]), static_cast<std::size_t>(groups[0]), pool);
       } catch (const std::exception& error) {
@@ -498,7 +498,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
             std::to_string(pads[2]) + "," + std::to_string(pads[3]) + " group=" +
             std::to_string(groups[0]));
       }
-      output = backend_.conv_transpose2d(
+      output = backend_->conv_transpose2d(
           input, weights, bias, static_cast<std::size_t>(strides[0]),
           static_cast<std::size_t>(strides[1]), static_cast<std::size_t>(pads[0]),
           static_cast<std::size_t>(pads[1]), static_cast<std::size_t>(groups[0]), pool,
@@ -749,7 +749,8 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
                   << " lhs=" << lhs.debug_string() << " rhs=" << rhs.debug_string() << "\n";
       }
       if (equation == "ij,jk->ik") {
-        output = backend_.matmul(lhs, rhs, pool);
+        dispatched = true;
+        output = backend_->matmul(lhs, rhs, pool);
       } else if (equation == "btgi,gih->btgh") {
         if (lhs.rank() != 4 || rhs.rank() != 3 || lhs.shape()[2] != rhs.shape()[0] ||
             lhs.shape()[3] != rhs.shape()[1]) throw std::runtime_error("Einsum btgi,gih->btgh shape mismatch");
@@ -777,7 +778,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
           throw std::runtime_error("Einsum i,ij->j shape mismatch");
         }
         Tensor lhs_matrix = cpu::reshape(lhs, {1, lhs.shape()[0]});
-        output = backend_.matmul(lhs_matrix, rhs, pool);
+        output = backend_->matmul(lhs_matrix, rhs, pool);
         output = cpu::reshape(output, {rhs.shape()[1]});
       } else {
         throw std::runtime_error("unsupported Einsum equation: " + equation);
@@ -792,7 +793,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
         if (dimension > 0) shape += ",";
         shape += std::to_string(output.shape()[dimension]);
       }
-      shape += "] device=" + std::string(dispatched ? backend_.name() : "cpu");
+      shape += "] device=" + std::string(dispatched ? backend_->name() : "cpu");
       trace.output(output.nbytes(), shape);
     }
     if (node.outputs.size() == 2 && node.op_type == "GRU") {

@@ -6,6 +6,7 @@ set(HUSH_MODEL_BUNDLE_PATH "/tmp/hush-real-model.tar.gz" CACHE FILEPATH
     "Hush model bundle to embed in the macOS app")
 
 find_package(ZLIB REQUIRED)
+find_package(Threads REQUIRED)
 
 if(APPLE)
   enable_language(OBJCXX)
@@ -14,6 +15,7 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(mini_runtime
+  src/compute_scheduler.cpp
   src/audio.cpp
   src/wav.cpp
   src/spectral.cpp
@@ -52,7 +54,7 @@ endif()
 
 target_include_directories(mini_runtime PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_features(mini_runtime PUBLIC cxx_std_20)
-target_link_libraries(mini_runtime PRIVATE ZLIB::ZLIB)
+target_link_libraries(mini_runtime PRIVATE ZLIB::ZLIB Threads::Threads)
 
 if(APPLE)
   target_link_libraries(mini_runtime PRIVATE "-framework Metal" "-framework Foundation")
@@ -83,6 +85,10 @@ set_target_properties(hush_benchmark PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin
 )
 
+add_executable(meeting_foreground apps/meeting_foreground.cpp)
+target_link_libraries(meeting_foreground PRIVATE mini_runtime)
+set_target_properties(meeting_foreground PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+
 add_executable(hush_stability apps/hush_stability.cpp)
 target_link_libraries(hush_stability PRIVATE mini_runtime)
 set_target_properties(hush_stability PROPERTIES
@@ -112,6 +118,16 @@ set_target_properties(hush_inspect PROPERTIES
 )
 
 if(APPLE)
+  add_executable(route_hush apps/route_hush.mm)
+  target_link_libraries(route_hush PRIVATE mini_runtime "-framework Foundation")
+  target_compile_options(route_hush PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)
+  set_target_properties(route_hush PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+
+  add_executable(route_matmul apps/route_matmul.mm)
+  target_link_libraries(route_matmul PRIVATE mini_runtime "-framework Foundation" "-framework Accelerate")
+  target_compile_options(route_matmul PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)
+  set_target_properties(route_matmul PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+
   add_executable(mini_runtime_metal_demo apps/metal_demo.cpp)
   target_link_libraries(mini_runtime_metal_demo PRIVATE mini_runtime)
   set_target_properties(mini_runtime_metal_demo PROPERTIES
@@ -151,6 +167,10 @@ endif()
 include(CTest)
 
 if(BUILD_TESTING)
+  add_executable(compute_scheduler_tests tests/compute_scheduler_tests.cpp)
+  target_link_libraries(compute_scheduler_tests PRIVATE mini_runtime)
+  set_target_properties(compute_scheduler_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+  add_test(NAME compute_scheduler_tests COMMAND compute_scheduler_tests)
   add_executable(mini_runtime_tests tests/runtime_tests.cpp)
   target_link_libraries(mini_runtime_tests PRIVATE mini_runtime)
   set_target_properties(mini_runtime_tests PROPERTIES
