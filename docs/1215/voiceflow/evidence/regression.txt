@@ -1,0 +1,95 @@
+========================================================
+mini-runtime test runner
+========================================================
+total test cases: 27
+
+[RUN ] tensor_basics
+[PASS] tensor_basics (4 checks, 0 ms)
+
+[RUN ] add
+[PASS] add (2 checks, 0 ms)
+
+[RUN ] mul
+[PASS] mul (2 checks, 0 ms)
+
+[RUN ] matmul
+[PASS] matmul (4 checks, 0 ms)
+
+[RUN ] memory_pool_reuse
+[PASS] memory_pool_reuse (5 checks, 0 ms)
+
+[RUN ] graph_execution
+[PASS] graph_execution (4 checks, 0 ms)
+
+[RUN ] audio_stream
+[PASS] audio_stream (6 checks, 0 ms)
+
+[RUN ] weight_file
+[PASS] weight_file (4 checks, 0 ms)
+
+[RUN ] spectral_round_trip
+[PASS] spectral_round_trip (603 checks, 4 ms)
+
+[RUN ] onnx_weights
+[PASS] onnx_weights (13 checks, 0 ms)
+
+[RUN ] hush_bundle
+[PASS] hush_bundle (4 checks, 0 ms)
+
+[RUN ] hush_model
+[PASS] hush_model (7 checks, 0 ms)
+
+[RUN ] shape_kernels
+[PASS] shape_kernels (7 checks, 0 ms)
+
+[RUN ] hush_stream_session
+[PASS] hush_stream_session (187 checks, 5 ms)
+
+[RUN ] onnx_conv_attributes
+[PASS] onnx_conv_attributes (1 checks, 0 ms)
+
+[RUN ] onnx_conv_transpose
+[PASS] onnx_conv_transpose (2 checks, 0 ms)
+
+[RUN ] onnx_shape_constant
+[PASS] onnx_shape_constant (3 checks, 0 ms)
+
+[RUN ] onnx_execution_plan
+[PASS] onnx_execution_plan (5 checks, 0 ms)
+
+[RUN ] onnx_gru_reference
+[PASS] onnx_gru_reference (16 checks, 0 ms)
+
+[RUN ] onnx_stream_padding
+[PASS] onnx_stream_padding (42 checks, 0 ms)
+
+[RUN ] grouped_transpose_padding
+[PASS] grouped_transpose_padding (9 checks, 0 ms)
+
+[RUN ] onnx_connection_ops
+[PASS] onnx_connection_ops (4 checks, 0 ms)
+
+[RUN ] onnx_slice
+[PASS] onnx_slice (2 checks, 0 ms)
+
+[RUN ] onnx_einsum
+[PASS] onnx_einsum (1 checks, 0 ms)
+
+[RUN ] hush_frontend
+[PASS] hush_frontend (7 checks, 1 ms)
+
+[RUN ] erb_mask
+[PASS] erb_mask (4 checks, 0 ms)
+
+[RUN ] backend_istft
+[PASS] backend_istft (2 checks, 4 ms)
+
+========================================================
+summary
+========================================================
+passed tests      : 27
+failed tests      : 0
+total checks      : 950
+total time (ms)   : 18
+--------------------------------------------------------
+All mini runtime tests passed.

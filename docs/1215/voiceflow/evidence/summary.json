@@ -1,0 +1,135 @@
+{
+  "cpu": {
+    "enhanced": 964,
+    "fallback": 73,
+    "missing": 0,
+    "total": 1037,
+    "metal": 0,
+    "p99_ms": 37.795,
+    "coverage": 92.96,
+    "peak_queue": 3,
+    "background": 62,
+    "max_error": 0,
+    "peak_mib": 110.24
+  },
+  "adaptive": {
+    "enhanced": 1029,
+    "fallback": 8,
+    "missing": 0,
+    "total": 1037,
+    "metal": 60,
+    "p99_ms": 29.866,
+    "coverage": 99.229,
+    "peak_queue": 2,
+    "background": 62,
+    "max_error": 3.725290298461914e-08,
+    "peak_mib": 131.92
+  },
+  "overload": {
+    "enhanced": 1011,
+    "fallback": 26,
+    "missing": 0,
+    "total": 1037,
+    "metal": 60,
+    "p99_ms": 63.069,
+    "coverage": 97.493,
+    "peak_queue": 10,
+    "background": 62,
+    "max_error": 3.725290298461914e-08,
+    "peak_mib": 123.99
+  },
+  "recovery": [
+    {
+      "frame": 259,
+      "injected_ms": 40,
+      "first_stable": 265,
+      "recovery_ms": 22.996
+    },
+    {
+      "frame": 691,
+      "injected_ms": 80,
+      "first_stable": 705,
+      "recovery_ms": 66.642
+    }
+  ],
+  "si_sdr_db": {
+    "mix": 17.86,
+    "enhanced": 1.92,
+    "delivered": 1.34
+  },
+  "accelerate": {
+    "idle": 821.85,
+    "small": 863.06,
+    "large": 3683.85
+  },
+  "shader": {
+    "idle": 4144.17,
+    "small": 4099.31,
+    "large": 4989.96
+  },
+  "tensorops": {
+    "idle": 301.5,
+    "small": 304.85,
+    "large": 359.42
+  },
+  "pressure_pairs": {
+    "shape_only": 5841.46,
+    "context": 5469.63,
+    "changed": 7,
+    "won": 7
+  },
+  "coreml_1": {
+    "cpuOnly": {
+      "status": "ok",
+      "max_abs_error": 1.207699050098654e-06,
+      "p50_us": 10.792,
+      "violations": 0
+    },
+    "cpuAndNeuralEngine": {
+      "status": "ok",
+      "max_abs_error": 0.006294235676131521,
+      "p50_us": 149.667,
+      "violations": 0
+    },
+    "all": {
+      "status": "ok",
+      "max_abs_error": 0.006294235676131521,
+      "p50_us": 144.75,
+      "violations": 0
+    }
+  },
+  "coreml_32": {
+    "cpuOnly": {
+      "status": "ok",
+      "max_abs_error": 1.7247090404737264e-06,
+      "p50_us": 17.125,
+      "violations": 0
+    },
+    "cpuAndNeuralEngine": {
+      "status": "accuracy_failed",
+      "max_abs_error": 0.008952805356868154,
+      "p50_us": 156.042,
+      "violations": 425
+    },
+    "all": {
+      "status": "accuracy_failed",
+      "max_abs_error": 0.008952805356868154,
+      "p50_us": 154.167,
+      "violations": 425
+    }
+  },
+  "checks": {
+    "T01": true,
+    "T02": true,
+    "T03": true,
+    "T04": true,
+    "T05": true,
+    "T06": true,
+    "T06b": true,
+    "T07": true,
+    "T08": true,
+    "T09": true,
+    "T10a": true,
+    "T10b": false
+  }
+}

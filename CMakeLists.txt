@@ -15,6 +15,7 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(mini_runtime
+  src/voiceflow.cpp
   src/compute_scheduler.cpp
   src/audio.cpp
   src/wav.cpp
@@ -46,6 +47,7 @@ add_library(mini_runtime
 )
 
 if(APPLE)
+  set_source_files_properties(src/voiceflow.cpp PROPERTIES LANGUAGE OBJCXX)
   target_sources(mini_runtime PRIVATE
     src/backend/metal_backend.mm
     src/telemetry/influxdb_sink.mm
@@ -118,6 +120,36 @@ set_target_properties(hush_inspect PROPERTIES
 )
 
 if(APPLE)
+  add_executable(VoiceFlow MACOSX_BUNDLE apps/voiceflow_player.mm)
+  target_link_libraries(VoiceFlow PRIVATE "-framework Cocoa" "-framework WebKit")
+  target_compile_options(VoiceFlow PRIVATE -fobjc-arc)
+  set_target_properties(VoiceFlow PROPERTIES
+    OBJCXX_STANDARD 20 RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin
+    MACOSX_BUNDLE_GUI_IDENTIFIER com.airuntime.VoiceFlow
+    MACOSX_BUNDLE_BUNDLE_NAME "声流 Runtime")
+  set(vf_report "${CMAKE_CURRENT_SOURCE_DIR}/docs/1215/voiceflow/replay.html")
+  if(EXISTS "${vf_report}")
+    set_source_files_properties("${vf_report}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(VoiceFlow PRIVATE "${vf_report}")
+    add_custom_command(TARGET VoiceFlow POST_BUILD
+      COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:VoiceFlow>")
+  endif()
+
+  add_executable(voiceflow_demo apps/voiceflow_demo.mm)
+  target_link_libraries(voiceflow_demo PRIVATE mini_runtime "-framework Foundation")
+  target_compile_options(voiceflow_demo PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)
+  set_target_properties(voiceflow_demo PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+
+  add_executable(voiceflow_metal apps/voiceflow_metal.mm)
+  target_link_libraries(voiceflow_metal PRIVATE "-framework Foundation" "-framework Metal" "-framework Accelerate")
+  target_compile_options(voiceflow_metal PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)
+  set_target_properties(voiceflow_metal PROPERTIES OBJCXX_STANDARD 20 RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+
+  add_executable(voiceflow_coreml apps/voiceflow_coreml.mm)
+  target_link_libraries(voiceflow_coreml PRIVATE mini_runtime "-framework Foundation" "-framework CoreML")
+  target_compile_options(voiceflow_coreml PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)
+  set_target_properties(voiceflow_coreml PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+
   add_executable(route_hush apps/route_hush.mm)
   target_link_libraries(route_hush PRIVATE mini_runtime "-framework Foundation")
   target_compile_options(route_hush PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)
@@ -167,6 +199,33 @@ endif()
 include(CTest)
 
 if(BUILD_TESTING)
+  if(APPLE)
+    # Build the experimental state-only variant outside of production sources.
+    set(vf_exp "${CMAKE_CURRENT_BINARY_DIR}/voiceflow-recovery")
+    set(vf_sources "${vf_exp}/src/hush_session.cpp" "${vf_exp}/src/onnx_plan.cpp")
+    set(vf_patch "${CMAKE_CURRENT_SOURCE_DIR}/docs/ahr-apple-evidence/state-only.patch")
+    add_custom_command(OUTPUT ${vf_sources}
+      COMMAND ${CMAKE_COMMAND} -E make_directory "${vf_exp}/src" "${vf_exp}/include/runtime"
+      COMMAND ${CMAKE_COMMAND} -E copy src/hush_session.cpp src/onnx_plan.cpp "${vf_exp}/src/"
+      COMMAND ${CMAKE_COMMAND} -E copy include/runtime/hush_session.h include/runtime/onnx_plan.h "${vf_exp}/include/runtime/"
+      COMMAND /usr/bin/patch -d "${vf_exp}" -p1 -i "${vf_patch}"
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+      DEPENDS src/hush_session.cpp src/onnx_plan.cpp include/runtime/hush_session.h
+              include/runtime/onnx_plan.h "${vf_patch}"
+      VERBATIM)
+    add_executable(voiceflow_recovery EXCLUDE_FROM_ALL tests/voiceflow_recovery.cpp ${vf_sources})
+    target_include_directories(voiceflow_recovery BEFORE PRIVATE "${vf_exp}/include")
+    target_link_libraries(voiceflow_recovery PRIVATE mini_runtime)
+    set_target_properties(voiceflow_recovery PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+    add_executable(voiceflow_tests tests/voiceflow_tests.cpp)
+    target_link_libraries(voiceflow_tests PRIVATE mini_runtime)
+    set_target_properties(voiceflow_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+    if(EXISTS "${HUSH_MODEL_BUNDLE_PATH}")
+      add_test(NAME voiceflow_tests COMMAND voiceflow_tests "${HUSH_MODEL_BUNDLE_PATH}"
+        "${PROJECT_SOURCE_DIR}/apps/resources/hush-demo-target.wav"
+        "${PROJECT_SOURCE_DIR}/apps/resources/hush-demo-background.wav")
+    endif()
+  endif()
   add_executable(compute_scheduler_tests tests/compute_scheduler_tests.cpp)
   target_link_libraries(compute_scheduler_tests PRIVATE mini_runtime)
   set_target_properties(compute_scheduler_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
