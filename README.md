@@ -8,7 +8,7 @@
 
 公司 Hackday 已报名 **[声流 Runtime——面向实时语音 AI 模型推理框架](docs/1215/hackday.md)**。赛前原型已串联 Hush、独立 DSP 节点、有界队列、会话隔离、按时交付与过载回退。
 
-**[打开四轨试听与逐帧回放](docs/1215/voiceflow/replay.html)** · [M5 Pro 验收、限制与复现](docs/1215/voiceflow/README.md) · [框架接口](include/runtime/voiceflow.h)
+**[打开五轨试听与逐帧回放](docs/1215/voiceflow/replay.html)** · [M5 Pro 验收、限制与复现](docs/1215/voiceflow/README.md) · [RTC 回调与 RTP 环回](docs/1215/voiceflow/rtc.md) · [框架接口](include/runtime/voiceflow.h)
 
 [状态感知异构调度](docs/1215/README.md)是底层研究方向。Runtime 根据任务规模、各条执行队列的积压和近期实测耗时，为同一项计算选择 CPU 或 Metal。使用有连续状态的 Hush 和矩阵乘法进行验证。模型与性能实验统一在 M5 Pro Mac mini 上运行。
 

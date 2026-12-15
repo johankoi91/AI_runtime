@@ -3,6 +3,7 @@
 #import <Accelerate/Accelerate.h>
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#import <os/signpost.h>
 
 #include <algorithm>
 #include <array>
@@ -157,20 +158,42 @@ struct Input {
     cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, n, n,
                 1, af.data(), n, bf.data(), n, 0, out, n);
   }
-  double gpu(id<MTLCommandQueue> queue, Pipeline pipeline, bool tensor, bool copy) {
+  // Profiling is a separate instantiation. No counter or signpost setup in the normal probe.
+  template <bool Profile = false>
+  double gpu(id<MTLCommandQueue> queue, Pipeline pipeline, bool tensor, bool copy,
+             id<MTLCounterSampleBuffer> buffer = nil, bool stage = false) {
     @autoreleasepool {
       if (copy) {
         std::memcpy(x.contents, a.data(), a.size()*2);
         std::memcpy(y.contents, b.data(), b.size()*2);
       }
       auto command = [queue commandBuffer];
-      auto encoder = [command computeCommandEncoder];
+      id<MTLComputeCommandEncoder> encoder = nil;
+      if constexpr (Profile) {
+        command.label = tensor ? @"VoiceFlow.TensorOps" : @"VoiceFlow.Shader";
+        if (buffer && stage) {
+          auto pass = [MTLComputePassDescriptor computePassDescriptor];
+          auto attachment = pass.sampleBufferAttachments[0];
+          attachment.sampleBuffer = buffer;
+          attachment.startOfEncoderSampleIndex = 0;
+          attachment.endOfEncoderSampleIndex = 1;
+          encoder = [command computeCommandEncoderWithDescriptor:pass];
+        } else {
+          encoder = [command computeCommandEncoder];
+        }
+        encoder.label = command.label;
+      } else {
+        encoder = [command computeCommandEncoder];
+      }
       if (!encoder) throw std::runtime_error("no Metal compute encoder");
       [encoder setComputePipelineState:pipeline];
       [encoder setBuffer:x offset:0 atIndex:0];
       [encoder setBuffer:y offset:0 atIndex:1];
       [encoder setBuffer:z offset:0 atIndex:2];
       [encoder setBytes:&n length:sizeof(n) atIndex:3];
+      if constexpr (Profile) {
+        if (buffer && !stage) [encoder sampleCountersInBuffer:buffer atSampleIndex:0 withBarrier:YES];
+      }
       if (tensor) {
         const auto threads = pipeline.threadExecutionWidth * 4;
         if (threads > pipeline.maxTotalThreadsPerThreadgroup)
@@ -179,6 +202,9 @@ struct Input {
                 threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
       } else {
         [encoder dispatchThreads:MTLSizeMake(n,n,1) threadsPerThreadgroup:MTLSizeMake(16,16,1)];
+      }
+      if constexpr (Profile) {
+        if (buffer && !stage) [encoder sampleCountersInBuffer:buffer atSampleIndex:1 withBarrier:YES];
       }
       [encoder endEncoding];
       [command commit];
@@ -285,10 +311,211 @@ NSDictionary* trial(Choice choice, Input& data, id<MTLCommandQueue> queue, Pipel
   row[@"predicted_us"] = @(choice.us);
   return row;
 }
+
+// MTLCounters.h defines fixed layouts for the three common sets. An omitted
+// field still occupies space and contains MTLCounterErrorValue. Never infer an
+// implementation-specific layout from the order of the advertised names.
+NSDictionary* resolvedCounters(id<MTLCounterSet> set, NSData* raw) {
+  if (!raw.length) throw std::runtime_error("empty resolved counter data");
+  auto result = [NSMutableDictionary dictionaryWithDictionary:@{
+      @"resolved_bytes": @(raw.length), @"raw_base64": [raw base64EncodedStringWithOptions:0]}];
+  auto record = [&](NSString* key, uint64_t a, uint64_t b) {
+    if (a == MTLCounterErrorValue || b == MTLCounterErrorValue || b < a) {
+      result[key] = NSNull.null;
+    } else {
+      result[key] = @{@"start": @(a), @"end": @(b), @"delta": @(b-a)};
+    }
+  };
+  if ([set.name isEqualToString:MTLCommonCounterSetTimestamp] &&
+      raw.length == 2*sizeof(MTLCounterResultTimestamp)) {
+    MTLCounterResultTimestamp v[2];
+    [raw getBytes:v length:sizeof(v)];
+    record(@"timestamp", v[0].timestamp, v[1].timestamp);
+  } else if ([set.name isEqualToString:MTLCommonCounterSetStatistic] &&
+             raw.length == 2*sizeof(MTLCounterResultStatistic)) {
+    MTLCounterResultStatistic v[2];
+    [raw getBytes:v length:sizeof(v)];
+    record(@"compute_invocations", v[0].computeKernelInvocations, v[1].computeKernelInvocations);
+  } else if ([set.name isEqualToString:MTLCommonCounterSetStageUtilization] &&
+             raw.length == 2*sizeof(MTLCounterResultStageUtilization)) {
+    MTLCounterResultStageUtilization v[2];
+    [raw getBytes:v length:sizeof(v)];
+    record(@"total_cycles", v[0].totalCycles, v[1].totalCycles);
+  } else {
+    result[@"layout"] = @"No matching public result structure. Raw bytes retained for review.";
+  }
+  return result;
+}
+
+float checkShared(const Input& input) {
+  const auto* out = static_cast<const float*>(input.z.contents);
+  float maxError = 0;
+  for (std::size_t i = 0; i < input.reference.size(); ++i) {
+    const float error = std::abs(out[i] - input.reference[i]);
+    if (!std::isfinite(error)) throw std::runtime_error("non-finite diagnostic output");
+    maxError = std::max(maxError, error);
+  }
+  if (maxError > kTolerance) throw std::runtime_error("diagnostic output outside tolerance");
+  return maxError;
+}
+
+void sampleSet(id<MTLCounterSet> set, id<MTLCommandQueue> queue, Pipeline plain, Pipeline mpp,
+               Input& input, bool stage, NSMutableArray* rows) {
+  auto desc = [MTLCounterSampleBufferDescriptor new];
+  desc.counterSet = set;
+  desc.storageMode = MTLStorageModeShared;
+  desc.sampleCount = 2;
+  desc.label = @"VoiceFlow compute interval";
+  for (int run = 0; run < 3; ++run) {
+    for (bool tensor : {bool(run % 2), !bool(run % 2)}) {
+      @autoreleasepool {
+        NSError* error = nil;
+        auto buffer = [queue.device newCounterSampleBufferWithDescriptor:desc error:&error];
+        if (!buffer) {
+          const auto* reason = error.localizedDescription.UTF8String;
+          throw std::runtime_error(reason ? reason : "counter sample buffer unavailable");
+        }
+        std::memset(input.z.contents, 0xff, input.z.length);
+        const double gpu = input.gpu<true>(queue, tensor ? mpp : plain, tensor, false, buffer, stage);
+        const auto counters = resolvedCounters(set, [buffer resolveCounterRange:NSMakeRange(0, 2)]);
+        [rows addObject:@{@"repeat": @(run), @"path": tensor ? @"tensorops" : @"shader",
+                           @"boundary": stage ? @"stage" : @"dispatch", @"gpu_us": @(gpu),
+                           @"max_abs_error": @(checkShared(input)), @"counters": counters}];
+      }
+    }
+  }
+}
+
+// Instruments' Metal System Trace can expose more counters than MTLDevice.
+// Use separate labels and idle gaps for range selection, with no counter buffers
+// attached in this mode. Report actual dispatch counts for the equal-time phases.
+void tracePhases(id<MTLCommandQueue> queue, Pipeline plain, Pipeline mpp,
+                 Input& input, NSMutableArray* phases) {
+  auto log = os_log_create("org.airuntime.voiceflow", OS_LOG_CATEGORY_POINTS_OF_INTEREST);
+  for (bool tensor : {false, true, true, false}) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    std::memset(input.z.contents, 0xff, input.z.length);
+    auto sid = os_signpost_id_generate(log);
+    const auto start = Clock::now();
+    const double uptime = NSProcessInfo.processInfo.systemUptime;
+    if (tensor) os_signpost_interval_begin(log, sid, "TensorOps");
+    else os_signpost_interval_begin(log, sid, "Shader");
+    int count = 0;
+    double gpu = 0;
+    do {
+      gpu += input.gpu<true>(queue, tensor ? mpp : plain, tensor, false);
+      ++count;
+    } while (elapsed(start) < 1000000);
+    if (tensor) os_signpost_interval_end(log, sid, "TensorOps");
+    else os_signpost_interval_end(log, sid, "Shader");
+    const double duration = elapsed(start);
+    [phases addObject:@{@"path": tensor ? @"tensorops" : @"shader", @"dispatches": @(count),
+                         @"start_uptime_s": @(uptime), @"wall_us": @(duration), @"sum_gpu_us": @(gpu),
+                         @"max_abs_error": @(checkShared(input))}];
+  }
+}
+
+int diagnostics(bool tracing) {
+  auto errors = [NSMutableArray array];
+  auto inventory = [NSMutableArray array];
+  auto candidates = [NSMutableArray array];
+  auto phases = [NSMutableArray array];
+  auto gpuRows = [NSMutableArray array];
+  auto report = [NSMutableDictionary dictionaryWithDictionary:@{
+    @"schema": @"voiceflow.metal.counters.v1", @"mode": tracing ? @"trace" : @"counters",
+    @"os": NSProcessInfo.processInfo.operatingSystemVersionString, @"errors": errors,
+    @"counter_sets": inventory, @"candidate_names": candidates, @"phases": phases,
+    @"unprofiled_controls": gpuRows, @"n": @1024, @"seed": @73, @"io": @"shared",
+    @"absolute_tolerance": @(kTolerance), @"hardware_accelerator_verified": @NO,
+    @"interpretation": @"Timing, shader invocation counts, GPU family and successful MPP execution alone cannot identify the physical execution unit.",
+    @"instruments_counter": @"Neural Accelerator Utilization",
+    @"reference": @"https://developer.apple.com/videos/play/tech-talks/111432/"}];
+  int status = 0;
+  try {
+    auto device = MTLCreateSystemDefaultDevice();
+    if (!device) throw std::runtime_error("no Metal GPU");
+    report[@"device"] = device.name;
+    report[@"unified_memory"] = @(device.hasUnifiedMemory);
+    if (@available(macOS 14.0, *)) report[@"architecture"] = device.architecture.name;
+    if (@available(macOS 26.0, *)) {
+      report[@"metal4_family"] = @([device supportsFamily:MTLGPUFamilyMetal4]);
+      report[@"apple10_family"] = @([device supportsFamily:MTLGPUFamilyApple10]);
+    }
+    const bool stage = [device supportsCounterSampling:MTLCounterSamplingPointAtStageBoundary];
+    const bool dispatch = [device supportsCounterSampling:MTLCounterSamplingPointAtDispatchBoundary];
+    report[@"sampling"] = @{@"stage": @(stage), @"dispatch": @(dispatch)};
+    const auto sets = device.counterSets;
+    for (id<MTLCounterSet> set in sets) {
+      auto names = [NSMutableArray array];
+      for (id<MTLCounter> counter in set.counters) {
+        [names addObject:counter.name];
+        auto name = [NSString stringWithFormat:@"%@ / %@", set.name, counter.name];
+        for (NSString* word in @[@"neural", @"tensor", @"matrix", @"mma", @"accelerator"]) {
+          if ([name localizedCaseInsensitiveContainsString:word]) {
+            [candidates addObject:name];
+            break;
+          }
+        }
+      }
+      [inventory addObject:@{@"name": set.name, @"counters": names, @"samples": [NSMutableArray array]}];
+    }
+    report[@"evidence_limit"] = !sets.count ? @"The device did not expose counter sets to this process."
+        : !candidates.count ? @"No dedicated accelerator counter identified in the advertised sets."
+        : @"Potential accelerator counters require documented layout and semantics before attribution.";
+    auto queue = [device newCommandQueue];
+    auto plain = compile(device, false, errors);
+    auto mpp = compile(device, true, errors);
+    report[@"shader_compiled"] = @(plain != nil);
+    report[@"tensorops_compiled"] = @(mpp != nil);
+    if (!queue || !plain || !mpp) throw std::runtime_error("matched GPU controls unavailable");
+    report[@"shader_simd_width"] = @(plain.threadExecutionWidth);
+    report[@"tensorops_simd_width"] = @(mpp.threadExecutionWidth);
+    report[@"mpp_threadgroup_size"] = @(mpp.threadExecutionWidth * 4);
+    Input input(1024, device, 73);
+    Pressure idle(0);
+    for (bool tensor : {false, true}) {
+      auto row = probe(input, queue, tensor ? mpp : plain, tensor, false, idle);
+      [gpuRows addObject:row];
+      if (![row[@"correct"] boolValue]) throw std::runtime_error("unprofiled control failed");
+    }
+    if (tracing) {
+      tracePhases(queue, plain, mpp, input, phases);
+    } else if (stage || dispatch) {
+      for (NSUInteger i = 0; i < sets.count; ++i) {
+        @try {
+          try {
+            sampleSet(sets[i], queue, plain, mpp, input, stage, inventory[i][@"samples"]);
+          } catch (const std::exception& error) {
+            [errors addObject:[NSString stringWithFormat:@"%@: %s", sets[i].name, error.what()]];
+          }
+        } @catch (NSException* exception) {
+          [errors addObject:[NSString stringWithFormat:@"%@: %@", sets[i].name, exception.reason]];
+        }
+      }
+    } else {
+      report[@"sampling_limit"] = @"No supported compute stage or dispatch boundary.";
+    }
+  } catch (const std::exception& error) {
+    [errors addObject:[NSString stringWithUTF8String:error.what()]];
+    status = 1;
+  }
+  report[@"status"] = status ? @"failed" : errors.count ? @"partial" : @"ok";
+  NSData* json = [NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingSortedKeys error:nil];
+  if (!json) { std::puts("{\"status\":\"failed\",\"errors\":[\"JSON encoding failed\"]}"); return 1; }
+  std::fwrite(json.bytes, 1, json.length, stdout);
+  std::putchar('\n');
+  return status;
+}
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
   @autoreleasepool {
+    if (argc == 2 && !std::strcmp(argv[1], "--counters")) return diagnostics(false);
+    if (argc == 2 && !std::strcmp(argv[1], "--trace")) return diagnostics(true);
+    if (argc != 1) {
+      std::fprintf(stderr, "usage: voiceflow_metal [--counters|--trace]\n");
+      return 2;
+    }
     auto errors = [NSMutableArray array];
     auto blocks = [NSMutableArray array];
     auto trials = [NSMutableArray array];

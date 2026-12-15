@@ -53,9 +53,21 @@ class Gain final : public Processor {
   float multiplier_;
 };
 
+// Causal dry/wet limiter for near-field speech. Never enable it where the
+// original mixture must not reach the listener (e.g. background privacy).
+class SpeechGuard {
+ public:
+  void apply(const PCM& aligned_input, PCM& wet);
+  void reset() { *this = {}; }
+ private:
+  float peak_ = 0;
+  float mix_ = 0;
+};
+
 class Hush final : public Processor {
  public:
-  Hush(const HushModel& model, const Backend& initial);
+  Hush(const HushModel& model, const Backend& initial, bool protect = false,
+       std::function<void(const PCM&)> observe_model = {});
   StreamSpec spec() const override { return {{16000, 1}, hop, 1}; }
   void process(PCM&, const Backend&, MemoryPool&) override;
   bool finish(PCM&, const Backend&, MemoryPool&) override;
@@ -63,6 +75,10 @@ class Hush final : public Processor {
  private:
   HushStreamSession session_;
   bool pending_ = false;
+  bool protect_;
+  PCM previous_{};
+  SpeechGuard guard_;
+  std::function<void(const PCM&)> observe_model_;
 };
 
 using Chain = std::vector<std::unique_ptr<Processor>>;

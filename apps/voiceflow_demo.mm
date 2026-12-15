@@ -135,7 +135,13 @@ struct Lab {
     std::vector<std::future<RouteResult>> background_jobs;
     background_jobs.reserve(count/8+1);
     ComputeScheduler scheduler(costs, fixed?RoutingPolicy::CPUOnly:RoutingPolicy::Adaptive, 16);
-    auto chain = hush_chain(model,host);
+    Audio raw_model;
+    raw_model.reserve(input.size() * hop);
+    Chain chain;
+    chain.emplace_back(std::make_unique<Hush>(model,host,true,[&](const PCM& block) {
+      raw_model.insert(raw_model.end(), block.begin(), block.end());
+    }));
+    chain.emplace_back(std::make_unique<Gain>(1.f));
     chain.push_back(std::make_unique<Inject>(delays));
     StreamSession session(stream_id,std::move(chain),scheduler,host,gpu,"hush/1",capacity);
     // Only the diagnostic recorder keeps full sequences. The streaming session
@@ -237,6 +243,9 @@ struct Lab {
     for (std::size_t i=0;i<samples;++i)
       max_error = std::max(max_error,std::abs(double(enhanced[i])-reference[i]));
     if (inject) {
+      if (raw_model.size()!=input.size()*hop) throw std::runtime_error("incomplete model output");
+      raw_model.resize(samples);
+      write_wav_mono16(out+"/model.wav",raw_model);
       write_wav_mono16(out+"/enhanced.wav",enhanced);
       write_wav_mono16(out+"/delivered.wav",delivered);
     }

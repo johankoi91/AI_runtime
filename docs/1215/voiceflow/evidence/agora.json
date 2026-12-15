@@ -1,0 +1,1 @@
+{"ok":true,"interface":"agora::media::IAudioFrameObserver","virtual_callbacks":16,"sample_rate":16000,"samples_per_call":160,"channels":1,"delay_samples":480,"sdk_engine_started":false}

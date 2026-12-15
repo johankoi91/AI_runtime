@@ -19,7 +19,7 @@ def read_audio(directory, data):
     audio = {}
     peaks = {}
     tracks = {}
-    for name in ("reference", "mix", "enhanced", "delivered"):
+    for name in ("reference", "mix", "model", "enhanced", "delivered"):
         path = directory / (name + ".wav")
         with wave.open(str(path)) as wav:
             require((wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) == (16000, 1, 2),
@@ -100,7 +100,7 @@ def inspect_audio(data, tracks, summary):
     energy = sum(x*x for x in centered)
     require(energy > 0, "silent reference")
     quality = {}
-    for key in ("mix", "enhanced", "delivered"):
+    for key in ("mix", "model", "enhanced", "delivered"):
         mid = statistics.mean(tracks[key])
         signal = [v - mid for v in tracks[key]]
         scale = sum(x*y for x,y in zip(centered, signal)) / energy
@@ -115,7 +115,7 @@ def inspect_audio(data, tracks, summary):
     matches = all(0 <= r["max_error"] <= 5e-5 for r in runs.values())
     routes = {f["path"] for f in runs["adaptive"]["frames"]}
     return [
-        dict(id="T05", name="定时交付与四轨对齐", ok=complete,
+        dict(id="T05", name="定时交付与五轨对齐", ok=complete,
              detail=f'每组 {n} 帧，每轨 {data["samples"]} 个样本。逐帧核对实交 PCM、原声与增强音，禁止补播迟到帧。'),
         dict(id="T06", name="有限过载与恢复", ok=recovered and complete,
              detail="。".join(f'{p["injected_ms"]} ms 停顿后，从第 {p["first_stable"]} 帧开始连续 10 帧按时增强'
@@ -155,7 +155,14 @@ def diagnostic(directory, summary):
     summary["pressure_pairs"] = pair_stats
     hw.append(dict(name="工作集和数据驻留感知选路",state="30 组对照",
                    detail=f'先校准再换输入。相比只按尺寸选路，已知压力和驻留方式使 {len(changed)} 组改变路径，其中 {pair_stats["won"]} 组耗时更低。压力类型由测试程序给出。'))
+    counters = json.loads((directory/"counters.json").read_text())
+    exported = [c for group in counters["counter_sets"] for c in group.get("counters", [])]
+    summary["counter_names"] = exported
+    hw.append(dict(name="Metal 公开计数器", state="归因待核实",
+                   detail="本机返回 " + (", ".join(exported) or "空列表") +
+                          "。GPU 时间戳无法区分普通着色器与神经网络加速单元。"))
     core_ok = True
+    compensated_ok = True
     for steps in (1,32):
         doc = json.loads((directory/f"coreml-{steps}.json").read_text())
         rows = {r["configuration"]:r for r in doc["results"]}
@@ -166,6 +173,16 @@ def diagnostic(directory, summary):
         summary[f"coreml_{steps}"] = {k:{field:r.get(field) for field in
                     ("status","max_abs_error","p50_us","violations")} for k,r in rows.items()}
         core_ok &= doc["passed"]
+        alt = doc["compensated"]
+        require(alt["atol"] == doc["atol"] == .003 and alt["rtol"] == doc["rtol"] == .005,
+                "Core ML tolerances changed")
+        compensated_ok &= (alt["passed"] and len(alt["results"]) == 3 and
+                           all(r.get("violations") == 0 for r in alt["results"]))
+        summary[f"compensated_{steps}"] = {r["configuration"]:{field:r.get(field) for field in
+                    ("status","max_abs_error","p50_us","violations")} for r in alt["results"]}
+        candidate = summary[f"compensated_{steps}"].get("cpuAndNeuralEngine", {})
+        hw.append(dict(name=f"精度补偿 · {steps} 步 Hush 卷积",state="数值通过" if alt["passed"] else "未通过",
+                       detail=f'允许 ANE 时超差 {candidate.get("violations","—")} 项，耗时中位数 {candidate.get("p50_us","—")} μs。计算量升至 36 倍，仅供验证。'))
         hw.append(dict(name=f"Core ML · {steps} 步 Hush 卷积",state="数值通过" if doc["passed"] else "禁止接入",
             detail=f'CPU / 允许 ANE 的中位耗时（μs）为 {cpu.get("p50_us","—")} / {neural.get("p50_us","—")}。'
                    f'计划偏好 {pref}，未确认实际执行单元。允许 ANE 时超差 {neural.get("violations","—")} 项。'))
@@ -173,8 +190,10 @@ def diagnostic(directory, summary):
                    detail="使用 FP16 输入、FP32 输出，Accelerate 预先扩展输入。GPU 两种实现都用共享缓冲区。每种压力取两轮中位数的均值。工作集变化无法单独证明 DRAM 带宽因果。"))
     metal_ok = probe["status"] == "ok" and probe["tensorops_compiled"] and probe["shader_compiled"]
     return hw, [dict(id="T10a",name="Metal 4 与统一内存对照",ok=metal_ok,
-                     detail="覆盖三种矩阵规模及空闲、小/大工作集，同时记录显式复制、共享缓冲和数值误差。"),
-                dict(id="T10b",name="Core ML 多配置数值验收",ok=core_ok,
+                     detail="覆盖五种矩阵规模及空闲、小/大工作集，同时记录显式复制、共享缓冲和数值误差。"),
+                dict(id="T10c",name="Core ML 精度补偿对照",ok=compensated_ok,
+                     detail="单步与 32 步均使用原有输入、FP64 标量参考和同一误差门槛。补偿方案不进入实时链路。"),
+                dict(id="T10b",name="Core ML 原始配置（保留负例）",ok=core_ok,
                      detail="真实 Hush 1×1 卷积权重与合成激活。按预设绝对及相对误差阈值检查，未通过的配置不得进入实时路径。")]
 
 
@@ -191,8 +210,29 @@ def main():
     tests += inspect_audio(data,tracks,summary)
     tests.append(json.loads((root/"recovery.json").read_text()))
     data["hardware"], checks = diagnostic(root,summary)
+    rtc = json.loads((root/"rtc-summary.json").read_text())
+    bridge = json.loads((root/"rtc-tests.json").read_text())
+    cases = json.loads((root/"quality.json").read_text())["cases"]
+    require(len(cases)==10 and {r["main"] for r in cases}=={"A","B"}, "missing speaker tests")
+    for name in ("A","B"):
+        require({r["background_db"] for r in cases if r["main"]==name}=={None,-24,-18,-12,0},
+                "missing level controls")
+    summary["rtc"] = data["rtc"] = rtc
+    data["quality_cases"] = cases
+    audio_ok = all(r["guard_db"] > r["model_db"] and
+                   (r["input_db"] is None or r["guard_db"] >= r["input_db"] - .5) for r in cases)
+    rtc_ok = (rtc["ok"] and bridge["ok"] and rtc["sent_packets"] == rtc["received_packets"]
+              and rtc["detected_gaps"] == 2 and rtc["speech_guard"]
+              and rtc["enhanced"] + rtc["fallback"] == rtc["source_frames"])
+    if rtc["capture"] == "agora_observer_fixture":
+        observer = json.loads((root/"agora.json").read_text())
+        rtc_ok &= observer["ok"] and observer["virtual_callbacks"] > 0
+    checks.extend([dict(id="T11",name="主讲保护 · 十组对照",ok=audio_ok,
+                        detail="角色互换，单人和四档混音。逐组优于未保护 Hush，混音相对输入不得下降超过 0.5 dB。仅验证样本保真，不代表说话人分离。"),
+                   dict(id="T12",name="录音回调及本机 RTP 收发",ok=rtc_ok,
+                        detail=f'发送 {rtc["sent_packets"]} 包，收到 {rtc["received_packets"]} 包，检测到 {rtc["detected_gaps"]} 个注入缺口。接收端对齐播放。未进入真实频道。')])
     data["tests"] = sorted(tests+checks,key=lambda x:x["id"])
-    require([t["id"] for t in data["tests"]]==["T01","T02","T03","T04","T05","T06","T06b","T07","T08","T09","T10a","T10b"],"incomplete test suite")
+    require([t["id"] for t in data["tests"]]==["T01","T02","T03","T04","T05","T06","T06b","T07","T08","T09","T10a","T10b","T10c","T11","T12"],"incomplete test suite")
     summary["checks"] = {r["id"]:r["ok"] for r in data["tests"]}
     page = Path(__file__).with_name("voiceflow_replay.html").read_text()
     require(page.count("__VOICEFLOW_JSON__")==1, "invalid replay template")

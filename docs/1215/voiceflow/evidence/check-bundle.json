@@ -1,1 +1,1 @@
-{"checks_shown":12,"decoded_samples":{"delivered":165905,"enhanced":165905,"mix":165905,"reference":165905},"device":"Apple M5 Pro","event_frame":209,"event_status":"fallback","initialized":true,"ok":true,"policies":["cpu","adaptive","overload"],"sample_rate":16000}
+{"checks_shown":15,"decoded_samples":{"delivered":165905,"enhanced":165905,"mix":165905,"model":165905,"reference":165905},"device":"Apple M5 Pro","event_frame":209,"event_status":"fallback","initialized":true,"ok":true,"policies":["cpu","adaptive","overload"],"sample_rate":16000}

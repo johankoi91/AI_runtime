@@ -1,100 +1,124 @@
 {
   "cpu": {
-    "enhanced": 964,
-    "fallback": 73,
+    "enhanced": 946,
+    "fallback": 91,
     "missing": 0,
     "total": 1037,
     "metal": 0,
-    "p99_ms": 37.583,
-    "coverage": 92.96,
-    "peak_queue": 2,
+    "p99_ms": 37.833,
+    "coverage": 91.225,
+    "peak_queue": 3,
     "background": 62,
     "max_error": 0,
-    "peak_mib": 110.19
+    "peak_mib": 111.03
   },
   "adaptive": {
-    "enhanced": 1027,
-    "fallback": 10,
+    "enhanced": 1025,
+    "fallback": 12,
     "missing": 0,
     "total": 1037,
     "metal": 60,
-    "p99_ms": 29.7,
-    "coverage": 99.036,
+    "p99_ms": 30.095,
+    "coverage": 98.843,
     "peak_queue": 2,
     "background": 62,
-    "max_error": 3.725290298461914e-08,
-    "peak_mib": 131.91
+    "max_error": 2.9802322387695312e-08,
+    "peak_mib": 133.34
   },
   "overload": {
-    "enhanced": 1006,
-    "fallback": 31,
+    "enhanced": 1010,
+    "fallback": 27,
     "missing": 0,
     "total": 1037,
-    "metal": 60,
-    "p99_ms": 63.363,
-    "coverage": 97.011,
-    "peak_queue": 9,
+    "metal": 61,
+    "p99_ms": 62.211,
+    "coverage": 97.396,
+    "peak_queue": 10,
     "background": 62,
-    "max_error": 3.725290298461914e-08,
-    "peak_mib": 123.95
+    "max_error": 2.9802322387695312e-08,
+    "peak_mib": 126.55
   },
   "recovery": [
     {
       "frame": 259,
       "injected_ms": 40,
-      "first_stable": 264,
-      "recovery_ms": 16.637
+      "first_stable": 265,
+      "recovery_ms": 22.995
     },
     {
       "frame": 691,
       "injected_ms": 80,
       "first_stable": 705,
-      "recovery_ms": 65.998
+      "recovery_ms": 65.14
     }
   ],
   "si_sdr_db": {
     "mix": 17.86,
-    "enhanced": 1.92,
-    "delivered": 1.24
+    "model": 1.92,
+    "enhanced": 18.0,
+    "delivered": 17.99
   },
   "accelerate": {
-    "idle": 814.88,
-    "small": 870.52,
-    "large": 1540.35
+    "idle": 816.21,
+    "small": 865.6,
+    "large": 1578.73
   },
   "shader": {
-    "idle": 4149.94,
-    "small": 4095.85,
-    "large": 5039.62
+    "idle": 4143.71,
+    "small": 4099.35,
+    "large": 5057
   },
   "tensorops": {
-    "idle": 302.19,
-    "small": 306.58,
-    "large": 420.73
+    "idle": 302.04,
+    "small": 303.81,
+    "large": 474.75
   },
   "pressure_pairs": {
-    "shape_only": 5218.87,
-    "context": 5179.71,
+    "shape_only": 5763.92,
+    "context": 5733.79,
     "changed": 2,
     "won": 2
   },
+  "counter_names": [
+    "GPUTimestamp"
+  ],
   "coreml_1": {
     "cpuOnly": {
       "status": "ok",
       "max_abs_error": 1.207699050098654e-06,
-      "p50_us": 11.708,
+      "p50_us": 12.125,
       "violations": 0
     },
     "cpuAndNeuralEngine": {
       "status": "ok",
       "max_abs_error": 0.006294235676131521,
-      "p50_us": 142.584,
+      "p50_us": 151.958,
       "violations": 0
     },
     "all": {
       "status": "ok",
       "max_abs_error": 0.006294235676131521,
-      "p50_us": 134.167,
+      "p50_us": 145.875,
+      "violations": 0
+    }
+  },
+  "compensated_1": {
+    "cpuOnly": {
+      "status": "ok",
+      "max_abs_error": 2.133321777897379e-06,
+      "p50_us": 16.208,
+      "violations": 0
+    },
+    "cpuAndNeuralEngine": {
+      "status": "ok",
+      "max_abs_error": 2.133321777897379e-06,
+      "p50_us": 137.75,
+      "violations": 0
+    },
+    "all": {
+      "status": "ok",
+      "max_abs_error": 2.133321777897379e-06,
+      "p50_us": 108.166,
       "violations": 0
     }
   },
@@ -102,21 +126,73 @@
     "cpuOnly": {
       "status": "ok",
       "max_abs_error": 1.7247090404737264e-06,
-      "p50_us": 16.917,
+      "p50_us": 17.375,
       "violations": 0
     },
     "cpuAndNeuralEngine": {
       "status": "accuracy_failed",
       "max_abs_error": 0.008952805356868154,
-      "p50_us": 155.458,
+      "p50_us": 156.333,
       "violations": 425
     },
     "all": {
       "status": "accuracy_failed",
       "max_abs_error": 0.008952805356868154,
-      "p50_us": 154,
+      "p50_us": 126.208,
       "violations": 425
     }
+  },
+  "compensated_32": {
+    "cpuOnly": {
+      "status": "ok",
+      "max_abs_error": 2.4163996776849217e-06,
+      "p50_us": 183.208,
+      "violations": 0
+    },
+    "cpuAndNeuralEngine": {
+      "status": "ok",
+      "max_abs_error": 2.4163996776849217e-06,
+      "p50_us": 409.042,
+      "violations": 0
+    },
+    "all": {
+      "status": "ok",
+      "max_abs_error": 2.4163996776849217e-06,
+      "p50_us": 409.709,
+      "violations": 0
+    }
+  },
+  "rtc": {
+    "ok": true,
+    "device": "Apple M5 Pro",
+    "transport": "RTP/L16/16000/1",
+    "capture": "agora_observer_fixture",
+    "sdk_engine_started": false,
+    "speech_guard": true,
+    "address": "127.0.0.1",
+    "source_port": 59786,
+    "receiver_port": 57778,
+    "source_frames": 320,
+    "priming_packets": 3,
+    "delay_samples": 480,
+    "jitter_buffer_ms": 60,
+    "injected_stall_ms": 80,
+    "injected_at_frame": 105,
+    "enhanced": 307,
+    "fallback": 13,
+    "stale_discarded": 13,
+    "sent_packets": 321,
+    "received_packets": 321,
+    "injected_loss_ticks": [
+      48,
+      240
+    ],
+    "detected_gaps": 2,
+    "callback_p99_ms": 0.009042,
+    "callback_max_ms": 0.019833,
+    "sender_span_ms": 3213.02,
+    "max_socket_ms": 0.107917,
+    "max_playout_lateness_ms": 3.01104
   },
   "checks": {
     "T01": true,
@@ -130,6 +206,9 @@
     "T08": true,
     "T09": true,
     "T10a": true,
-    "T10b": false
+    "T10b": false,
+    "T10c": true,
+    "T11": true,
+    "T12": true
   }
 }

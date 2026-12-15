@@ -36,7 +36,7 @@ NSString *checkScript() {
       const record = JSON.parse(at('record').textContent);
       const buttons = [...document.querySelectorAll('#tabs button')];
       const tracks = [...document.querySelectorAll('#tracks button')];
-      require(buttons.length === 3 && tracks.length === 4 && !at('play').disabled, 'controls missing');
+      require(buttons.length === 3 && tracks.length === Object.keys(record.audio).length && !at('play').disabled, 'controls missing');
       require(document.querySelectorAll('#compareBody tr').length === 3, 'comparison not initialized');
       const policies = [];
       for (const name of ['cpu', 'adaptive', 'overload']) {
@@ -61,7 +61,7 @@ NSString *checkScript() {
       const rate = record.rate || 16000;
       const decoder = new OfflineAudioContext(1, 1, rate);
       const decoded = {};
-      for (const key of ['reference','mix','enhanced','delivered']) {
+      for (const key of Object.keys(record.audio)) {
         const button = tracks.find(node => node.parentElement.dataset.key === key);
         require(button && !button.disabled, 'missing audio selector ' + key);
         button.click();

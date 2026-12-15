@@ -16,6 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(mini_runtime
   src/voiceflow.cpp
+  src/voiceflow_rtc.cpp
   src/compute_scheduler.cpp
   src/audio.cpp
   src/wav.cpp
@@ -120,6 +121,14 @@ set_target_properties(hush_inspect PROPERTIES
 )
 
 if(APPLE)
+  set(VOICEFLOW_AGORA_HEADERS "" CACHE PATH "Optional Agora RTC C++ SDK Headers directory")
+  add_executable(voiceflow_rtc apps/voiceflow_rtc.cpp)
+  target_link_libraries(voiceflow_rtc PRIVATE mini_runtime)
+  set_target_properties(voiceflow_rtc PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+  if(VOICEFLOW_AGORA_HEADERS)
+    target_include_directories(voiceflow_rtc SYSTEM PRIVATE "${VOICEFLOW_AGORA_HEADERS}")
+    target_compile_definitions(voiceflow_rtc PRIVATE VOICEFLOW_AGORA_OBSERVER=1)
+  endif()
   add_executable(VoiceFlow MACOSX_BUNDLE apps/voiceflow_player.mm)
   target_link_libraries(VoiceFlow PRIVATE "-framework Cocoa" "-framework WebKit")
   target_compile_options(VoiceFlow PRIVATE -fobjc-arc)
@@ -130,6 +139,7 @@ if(APPLE)
   set(vf_report "${CMAKE_CURRENT_SOURCE_DIR}/docs/1215/voiceflow/replay.html")
   if(EXISTS "${vf_report}")
     set_source_files_properties("${vf_report}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_property(TARGET VoiceFlow APPEND PROPERTY LINK_DEPENDS "${vf_report}")
     target_sources(VoiceFlow PRIVATE "${vf_report}")
     add_custom_command(TARGET VoiceFlow POST_BUILD
       COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:VoiceFlow>")
@@ -199,6 +209,20 @@ endif()
 include(CTest)
 
 if(BUILD_TESTING)
+  add_executable(voiceflow_quality tests/voiceflow_quality.cpp)
+  target_link_libraries(voiceflow_quality PRIVATE mini_runtime)
+  set_target_properties(voiceflow_quality PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+  add_executable(voiceflow_rtc_tests tests/voiceflow_rtc_tests.cpp)
+  target_link_libraries(voiceflow_rtc_tests PRIVATE mini_runtime)
+  set_target_properties(voiceflow_rtc_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+  add_test(NAME voiceflow_rtc_tests COMMAND voiceflow_rtc_tests)
+  if(APPLE AND VOICEFLOW_AGORA_HEADERS)
+    add_executable(voiceflow_rtc_agora tests/voiceflow_rtc_agora.cpp)
+    target_include_directories(voiceflow_rtc_agora SYSTEM PRIVATE "${VOICEFLOW_AGORA_HEADERS}")
+    target_link_libraries(voiceflow_rtc_agora PRIVATE mini_runtime)
+    set_target_properties(voiceflow_rtc_agora PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+    add_test(NAME voiceflow_rtc_agora COMMAND voiceflow_rtc_agora)
+  endif()
   if(APPLE)
     # Build the experimental state-only variant outside of production sources.
     set(vf_exp "${CMAKE_CURRENT_BINARY_DIR}/voiceflow-recovery")

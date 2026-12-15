@@ -19,11 +19,19 @@ mkdir "$out"
 HUSH_MEMORY_ITERATIONS=128 "$bin/hush_memory_tests" > "$out/memory.txt"
 "$bin/voiceflow_tests" "$2" "$main" "$other" > "$out/tests.json"
 "$bin/voiceflow_recovery" "$2" "$main" "$other" > "$out/recovery.json"
+"$bin/voiceflow_rtc_tests" > "$out/rtc-tests.json"
+if [[ -x "$bin/voiceflow_rtc_agora" ]]; then
+  "$bin/voiceflow_rtc_agora" > "$out/agora.json"
+fi
+"$bin/voiceflow_rtc" "$2" "$main" "$other" "$out"
+"$bin/voiceflow_quality" "$2" "$main" "$other" > "$out/quality.json"
 "$bin/voiceflow_demo" "$2" "$main" "$other" "$out"
+"$bin/voiceflow_metal" --counters > "$out/counters.json"
+"$bin/voiceflow_metal" --trace > "$out/phases.json"
 "$bin/voiceflow_metal" > "$out/metal.json"
 core_status=0
 for size in 1 32; do
-  "$bin/voiceflow_coreml" "$2" 100 "$size" > "$out/coreml-$size.json" || {
+  "$bin/voiceflow_coreml" "$2" 100 "$size" --compensated > "$out/coreml-$size.json" || {
     rc=$?
     [[ $rc == 2 ]] || exit "$rc"
     core_status=2

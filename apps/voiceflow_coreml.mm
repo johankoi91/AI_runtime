@@ -1,5 +1,5 @@
 // Standalone Core ML probe: a single static Hush encoder convolution.
-// Usage: voiceflow_coreml HUSH_BUNDLE [iterations=100] [time_steps=1]
+// Usage: voiceflow_coreml HUSH_BUNDLE [iterations=100] [time_steps=1] [--compensated]
 #import <CoreML/CoreML.h>
 #import <Foundation/Foundation.h>
 
@@ -50,15 +50,18 @@ Bytes floats(const std::vector<float>& data) {
   return field(1, Bytes(reinterpret_cast<const char*>(data.data()), data.size() * sizeof(float)));
 }
 Bytes model_bytes(const runtime::WeightTensor& kernel, const runtime::WeightTensor& bias, int steps) {
-  const Bytes array = integer(1, 1) + integer(1, channels) + integer(1, steps) +
-                      integer(1, width) + integer(2, MLMultiArrayDataTypeFloat32);
-  const auto feature = [&](const char* name) { return field(1, name) + field(3, field(5, array)); };
-  const Bytes description = field(1, feature("x")) + field(10, feature("y"));
-  const Bytes conv = integer(1, channels) + integer(2, channels) + integer(10, 1) +
+  const auto outputs = kernel.shape.at(0);
+  const auto feature = [&](const char* name, std::size_t count) {
+    const Bytes array = integer(1, 1) + integer(1, count) + integer(1, steps) +
+                        integer(1, width) + integer(2, MLMultiArrayDataTypeFloat32);
+    return field(1, name) + field(3, field(5, array));
+  };
+  const Bytes description = field(1, feature("x", channels)) + field(10, feature("y", outputs));
+  const Bytes conv = integer(1, outputs) + integer(2, channels) + integer(10, 1) +
       integer(20, 1) + integer(20, 1) + integer(30, 1) + integer(30, 1) +
       integer(40, 1) + integer(40, 1) + field(50, {}) + integer(70, 1) +
       field(90, floats(kernel.values)) + field(91, floats(bias.values));
-  const Bytes layer = field(1, "hush_erb_conv1_pointwise") + field(2, "x") +
+  const Bytes layer = field(1, outputs == channels ? "hush_erb_conv1_pointwise" : "hush_radix16_products") + field(2, "x") +
                       field(3, "y") + field(100, conv);
   const Bytes network = field(1, layer) + integer(5, 1);  // EXACT_ARRAY_MAPPING
   return integer(1, 4) + field(2, description) + field(500, network);
@@ -68,6 +71,15 @@ struct ModelFiles {
   NSURL* source = [[NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]
       URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"mlmodel"]];
   NSURL* compiled = nil;
+  double compile(const Bytes& bytes) {
+    NSError* error = nil;
+    if (![[NSData dataWithBytes:bytes.data() length:bytes.size()] writeToURL:source
+        options:NSDataWritingWithoutOverwriting error:&error]) fail("save model", error);
+    auto start = Clock::now();
+    compiled = [MLModel compileModelAtURL:source error:&error];
+    if (!compiled) fail("compile model", error);
+    return elapsed_us(start);
+  }
   ~ModelFiles() {
     if (compiled) [NSFileManager.defaultManager removeItemAtURL:compiled error:nil];
     [NSFileManager.defaultManager removeItemAtURL:source error:nil];
@@ -104,6 +116,7 @@ NSDictionary* compute_plan(NSURL* compiled, MLModelConfiguration* config) {
 
 struct Example {
   MLDictionaryFeatureProvider* input;
+  std::vector<float> values;
   std::vector<double> reference;
 };
 
@@ -130,7 +143,7 @@ Example make_example(int seed, NSArray<NSNumber*>* shape, const runtime::WeightT
   auto input = [[MLDictionaryFeatureProvider alloc]
       initWithDictionary:@{@"x": [MLFeatureValue featureValueWithMultiArray:x]} error:&error];
   if (!input) fail("construct input", error);
-  return {input, std::move(reference)};
+  return {input, std::move(values), std::move(reference)};
 }
 
 // Copy predictions in logical NCHW order, even for a padded Core ML buffer.
@@ -143,16 +156,107 @@ void materialize(MLMultiArray* y, NSArray<NSNumber*>* expected, float* dest) {
     const float* values = static_cast<const float*>(data);
     NSArray<NSNumber*>* strides = y.strides;
     const NSInteger sc = strides[1].integerValue, st = strides[2].integerValue, sw = strides[3].integerValue;
-    for (int c = 0; c < channels; ++c)
+    const int count = expected[1].intValue;
+    for (int c = 0; c < count; ++c)
       for (int h = 0; h < t; ++h)
         for (int x = 0; x < width; ++x)
           dest[(c * t + h) * width + x] = values[c * sc + h * st + x * sw];
   }];
 }
 
+// A single expanded Core ML convolution computes every digit-pair product.
+// x ≈ sx * sum(x_i / 16^i), and likewise for the weights. All digits are
+// integers in [-8, 8]. For this 16-channel layer any partial dot product has
+// magnitude <= 16*8*8 = 1024, exactly representable even in IEEE binary16.
+// The runtime implementation may still differ, so test every assembled output.
+constexpr int digits = 6;
+double digit_scale(const std::vector<float>& values) {
+  double peak = 0;
+  for (float v : values) {
+    if (!std::isfinite(v)) throw std::runtime_error("non-finite convolution operand");
+    peak = std::max(peak, std::abs(double(v)));
+  }
+  return peak == 0 ? 1.0 : std::ldexp(1.0, std::ilogb(peak) - 2);
+}
+
+void split_digits(double value, float* dest, std::size_t stride) {
+  for (int d = 0; d < digits; ++d) {
+    const double part = std::nearbyint(value);
+    dest[d * stride] = static_cast<float>(part);
+    value = (value - part) * 16;
+  }
+}
+
+struct Compensated {
+  const std::vector<float>& bias;
+  const double weight_scale;
+  const int plane;
+  MLMultiArray* x;
+  MLDictionaryFeatureProvider* input;
+  NSArray<NSNumber*>* output_shape;
+  std::vector<float> products;
+  ModelFiles files;
+  double compile_us;
+
+  Compensated(const runtime::WeightTensor& w, const runtime::WeightTensor& b, int steps)
+      : bias(b.values), weight_scale(digit_scale(w.values)), plane(steps * width),
+        products(channels * digits * digits * plane) {
+    auto weight_digits = w;
+    weight_digits.shape[0] *= digits;
+    weight_digits.values.resize(w.values.size() * digits);
+    for (std::size_t i = 0; i < w.values.size(); ++i)
+      split_digits(w.values[i] / weight_scale, weight_digits.values.data() + i, w.values.size());
+    auto zero = b;
+    zero.shape[0] *= digits;
+    zero.values.assign(channels * digits, 0);
+    compile_us = files.compile(model_bytes(weight_digits, zero, steps * digits));
+    NSError* error = nil;
+    x = [[MLMultiArray alloc] initWithShape:@[@1, @(channels), @(steps * digits), @(width)]
+                                   dataType:MLMultiArrayDataTypeFloat32 error:&error];
+    if (!x) fail("allocate packed input", error);
+    input = [[MLDictionaryFeatureProvider alloc]
+        initWithDictionary:@{@"x": [MLFeatureValue featureValueWithMultiArray:x]} error:&error];
+    if (!input) fail("create packed feature provider", error);
+    output_shape = @[@1, @(channels * digits), @(steps * digits), @(width)];
+  }
+
+  API_AVAILABLE(macos(12.3))
+  double pack(const std::vector<float>& values) {
+    const double scale = digit_scale(values);
+    const int area = plane;
+    [x getMutableBytesWithHandler:^(void* buffer, NSInteger, NSArray<NSNumber*>* strides) {
+      auto dest = static_cast<float*>(buffer);
+      const auto sc = strides[1].integerValue, st = strides[2].integerValue, sw = strides[3].integerValue;
+      for (int c = 0; c < channels; ++c)
+        for (int i = 0; i < area; ++i)
+          split_digits(values[c * area + i] / scale, dest + c * sc + (i / width) * st + (i % width) * sw,
+                       (area / width) * st);
+    }];
+    return scale;
+  }
+
+  // No reference, CPU dot product, or correction selected by ground truth.
+  // Weight digits occupy output channels, input digits occupy spatial rows.
+  void combine(double input_scale, float* dest) const {
+    for (int c = 0; c < channels; ++c) {
+      for (int i = 0; i < plane; ++i) {
+        double sum = 0;
+        for (int w = digits - 1; w >= 0; --w) {
+          double row = 0;
+          const auto base = (w * channels + c) * digits * plane + i;
+          for (int d = digits - 1; d >= 0; --d) row = row / 16 + products[base + d * plane];
+          sum = sum / 16 + row;
+        }
+        dest[c * plane + i] = static_cast<float>(sum * weight_scale * input_scale + bias[c]);
+      }
+    }
+  }
+};
+
 API_AVAILABLE(macos(13.0))
 NSDictionary* measure(NSURL* compiled, NSString* label, MLComputeUnits units, int iterations,
-                      NSArray<NSNumber*>* shape, const std::vector<Example>& examples) {
+                      NSArray<NSNumber*>* shape, const std::vector<Example>& examples,
+                      Compensated* packed) {
   MLModelConfiguration* config = [MLModelConfiguration new];
   config.computeUnits = units;
   NSError* error = nil;
@@ -168,9 +272,16 @@ NSDictionary* measure(NSURL* compiled, NSString* label, MLComputeUnits units, in
     @autoreleasepool {
       const auto& example = examples[i % examples.size()];
       start = Clock::now();
-      auto prediction = [model predictionFromFeatures:example.input error:&error];
+      const double scale = packed ? packed->pack(example.values) : 1;
+      auto prediction = [model predictionFromFeatures:(packed ? packed->input : example.input) error:&error];
       if (!prediction) fail("predict", error);
-      materialize([prediction featureValueForName:@"y"].multiArrayValue, shape, output.data());
+      auto y = [prediction featureValueForName:@"y"].multiArrayValue;
+      if (packed) {
+        materialize(y, packed->output_shape, packed->products.data());
+        packed->combine(scale, output.data());
+      } else {
+        materialize(y, shape, output.data());
+      }
       const double us = elapsed_us(start);
       if (!i) first_us = us;
       if (i < warmup) continue;
@@ -205,8 +316,10 @@ int number(const char* text, int maximum) {
 
 API_AVAILABLE(macos(13.0))
 int run(int argc, char** argv) {
+  const bool compensate = argc > 1 && std::strcmp(argv[argc - 1], "--compensated") == 0;
+  if (compensate) --argc;
   if (argc < 2 || argc > 4)
-    throw std::invalid_argument("usage: voiceflow_coreml HUSH_BUNDLE [iterations=100] [time_steps=1]");
+    throw std::invalid_argument("usage: voiceflow_coreml HUSH_BUNDLE [iterations=100] [time_steps=1] [--compensated]");
   const int iterations = argc > 2 ? number(argv[2], 100000) : 100;
   const int steps = argc > 3 ? number(argv[3], 32) : 1;
   const auto hush = runtime::HushModel::load_for_inspection(argv[1]);
@@ -224,44 +337,64 @@ int run(int argc, char** argv) {
     throw std::runtime_error("unexpected Hush ERB weight dimensions");
 
   ModelFiles files;
-  const Bytes bytes = model_bytes(kernel, bias, steps);
   NSError* error = nil;
-  if (![[NSData dataWithBytes:bytes.data() length:bytes.size()] writeToURL:files.source
-      options:NSDataWritingWithoutOverwriting error:&error]) fail("save model", error);
-  auto start = Clock::now();
-  files.compiled = [MLModel compileModelAtURL:files.source error:&error];
-  if (!files.compiled) fail("compile model", error);
-  const double compile_us = elapsed_us(start);
+  const double compile_us = files.compile(model_bytes(kernel, bias, steps));
 
   NSArray<NSNumber*>* shape = @[@1, @(channels), @(steps), @(width)];
   std::vector<Example> examples;
   for (int seed = 0; seed < 4; ++seed) examples.push_back(make_example(seed, shape, kernel, bias));
-  NSMutableArray* results = [NSMutableArray array];
-  bool ok = true;
-  auto test = [&](NSString* label, MLComputeUnits units) {
-    @autoreleasepool {
-      try {
-        NSDictionary* row = measure(files.compiled, label, units, iterations, shape, examples);
-        [results addObject:row];
-        ok &= [row[@"status"] isEqual:@"ok"];
-      } catch (const std::exception& e) {
-        ok = false;
-        [results addObject:@{@"configuration": label, @"status": @"error",
-                             @"error": [NSString stringWithUTF8String:e.what()]}];
+  auto suite = [&](NSURL* compiled, Compensated* packed) {
+    NSMutableArray* results = [NSMutableArray array];
+    bool ok = true;
+    auto test = [&](NSString* label, MLComputeUnits units) {
+      @autoreleasepool {
+        try {
+          NSDictionary* row = measure(compiled, label, units, iterations, shape, examples, packed);
+          [results addObject:row];
+          ok &= [row[@"status"] isEqual:@"ok"];
+        } catch (const std::exception& e) {
+          ok = false;
+          [results addObject:@{@"configuration": label, @"status": @"error",
+                               @"error": [NSString stringWithUTF8String:e.what()]}];
+        }
       }
-    }
+    };
+    test(@"cpuOnly", MLComputeUnitsCPUOnly);
+    test(@"cpuAndNeuralEngine", MLComputeUnitsCPUAndNeuralEngine);
+    test(@"all", MLComputeUnitsAll);
+    return [@{@"results": results, @"passed": @(ok)} mutableCopy];
   };
-  test(@"cpuOnly", MLComputeUnitsCPUOnly);
-  test(@"cpuAndNeuralEngine", MLComputeUnitsCPUAndNeuralEngine);
-  test(@"all", MLComputeUnitsAll);
-  NSDictionary* report = @{
+  NSMutableDictionary* report = suite(files.compiled, nullptr);
+  [report addEntriesFromDictionary:@{
       @"node": [NSString stringWithUTF8String:node_name], @"input_shape_nchw": shape,
       @"source": @"Hush enc.onnx weights and bias, four synthetic input activations",
       @"reference": @"float64 scalar 1x1 cross-correlation", @"atol": @(atol), @"rtol": @(rtol),
       @"timed_region": @"synchronous prediction and output copy, prebuilt input provider",
       @"device_evidence": @"MLComputePlan preferences only. Actual hardware execution unverified.",
-      @"compile_us": @(compile_us), @"warmup": @(warmup), @"iterations": @(iterations),
-      @"results": results, @"passed": @(ok)};
+      @"compile_us": @(compile_us), @"warmup": @(warmup), @"iterations": @(iterations)}];
+  bool ok = [report[@"passed"] boolValue];
+  if (compensate) {
+    NSMutableDictionary* candidate;
+    try {
+      Compensated packed(kernel, bias, steps);
+      candidate = suite(packed.files.compiled, &packed);
+      [candidate addEntriesFromDictionary:@{
+          @"compile_us": @(packed.compile_us), @"input_shape_nchw": packed.x.shape,
+          @"output_shape_nchw": packed.output_shape,
+          @"weight_scale": @(packed.weight_scale), @"digits": @(digits),
+          @"mac_multiplier": @(digits * digits),
+          @"timed_region": @"CPU input packing, one Core ML prediction, expanded output copy, CPU float64 recombination and bias"}];
+    } catch (const std::exception& e) {
+      candidate = [@{@"passed": @NO, @"results": @[], @"error": [NSString stringWithUTF8String:e.what()]} mutableCopy];
+    }
+    candidate[@"method"] = @"signed_radix16";
+    candidate[@"atol"] = @(atol);
+    candidate[@"rtol"] = @(rtol);
+    candidate[@"production_enabled"] = @NO;
+    candidate[@"device_evidence"] = report[@"device_evidence"];
+    report[@"compensated"] = candidate;
+    ok &= [candidate[@"passed"] boolValue];
+  }
   NSData* json = [NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingSortedKeys error:&error];
   if (!json) fail("encode report", error);
   std::fwrite(json.bytes, 1, json.length, stdout);

@@ -212,7 +212,7 @@ details p{margin:6px 0}
     <svg viewBox="0 0 32 28" stroke="currentColor" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M2 12v4m5-9v14M13 2v24M19 6v16m6-13v10m5-7v4"/></svg>
     <div><h1>声流 <span>Runtime</span></h1><p>实时语音增强 · 从一段声音追到一次交付决策</p></div>
   </div>
-  <nav class="nav" aria-label="页面导航"><a href="#listen">四轨试听</a><a href="#compare">策略对照</a><a href="#evidence">验收与硬件</a><a href="#scope">实现边界</a></nav>
+  <nav class="nav" aria-label="页面导航"><a href="#listen">五轨试听</a><a href="#compare">策略对照</a><a href="#evidence">验收与硬件</a><a href="#scope">实现边界</a></nav>
 </header>
 <noscript>请启用 JavaScript 查看本地实验记录。所有音频和数据均内嵌在本页。</noscript>
 <p id="error" hidden role="alert">实验记录未载入。请打开已嵌入完整数据的 HTML 报告。</p>
@@ -231,13 +231,13 @@ details p{margin:6px 0}
   <div class="workbench">
     <section id="listen" class="panel" aria-label="试听与逐帧时间轴">
       <div class="row">
-        <h2>四轨同位置试听</h2>
+        <h2>五轨同位置试听</h2>
         <div class="transport">
           <button type="button" id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="playIcon" d="M3 1L15 8 3 15Z"/></svg><span id="playText">播放</span></button>
           <div class="timer"><span id="time">0.00</span> / <span id="duration"></span> s</div>
         </div>
       </div>
-      <p class="audio-caption"><b>音频固定来自受控过载组。</b> 播放中点左侧轨名切换听感，点波形定位。最终交付轨的橙色区间为原声回退。</p>
+      <p class="audio-caption"><b>音频固定来自受控过载组。</b> 播放时点击轨名切换。主讲保护会保留部分混合原声，不能保证隐藏背景对话。最终交付轨的橙色区间为原声回退。</p>
       <div id="tracks"></div>
       <p id="soundError" role="alert" hidden></p>
       <div class="scrub"><span id="trackLabel"></span><input id="cursor" type="range" aria-label="音频与逐帧记录的共同时间位置" step="1" min="0" value="0"></div>
@@ -308,6 +308,13 @@ details p{margin:6px 0}
       <p>固定音频按原速送入，前台与第二个 Hush 会话共用一条 CPU 队列，动态策略还可调用 Metal。前台等待包含一帧合成所需的组窗时间。记录不含麦克风、扬声器和 RTC 网络。短时间采样无法代表长期内存上限。</p>
     </details>
   </section>
+  <section class="panel block">
+    <h2>主讲保真对照 · 同一音频位置</h2>
+    <p class="small">两段合成语音互换角色。SI-SDR 数值越大，信号越接近主讲参考。单人样本没有混合输入基线。</p>
+    <table><thead><tr><th>主讲</th><th>背景相对电平</th><th>混合输入</th><th>原始 Hush</th><th>主讲保护</th></tr></thead><tbody id="qualityRows"></tbody></table>
+    <h2>本机 RTP 环回 · 独立实测</h2>
+    <p id="rtcSummary"></p><p class="small">这是合成语音经过录音回调、模型与本机 UDP 收发的对照。无商业频道、麦克风或扬声器。</p>
+  </section>
   <div class="block" id="evidence">
     <section class="panel"><div class="row"><h2>自动验收</h2><span class="pill" id="passCount"></span></div><div class="evidence-list" id="tests"></div></section>
     <section class="panel"><h2>硬件诊断</h2><p class="small">以下为独立检查结果。只有逐帧记录选中的路径参与了该帧的计算。</p><div class="evidence-list" id="hardware"></div></section>
@@ -316,8 +323,8 @@ details p{margin:6px 0}
     <h2>实现与验证边界</h2>
     <div class="boundaries">
       <div><h3>已有基础</h3><p>C++ Tensor、内存池、ONNX 子集、Hush 流式会话、CPU 与 Metal 后端和任务调度器，另有麦克风应用和独立实验记录。</p></div>
-      <div><h3>本轮原型新增</h3><p>将分帧、节点组合、会话管理、有界队列与定时交付串联。四轨音频、逐帧去向及自动验收记录在本页关联展示。各用例以实际验收结果为准。</p></div>
-      <div><h3>仍需验证</h3><p>真实 RTC 通话、其他说话人与噪声环境、长期运行和多模型接入。原声回退可能暴露背景声音，实际业务须根据隐私要求选择允许的回退方式。</p></div>
+      <div><h3>本轮原型新增</h3><p>将分帧、节点组合、会话管理、有界队列与定时交付串联。五轨音频、逐帧去向及自动验收记录在本页关联展示。各用例以实际验收结果为准。</p></div>
+      <div><h3>仍需验证</h3><p>真实频道通话、真人与不同噪声环境、长期运行和多模型接入。原声回退可能暴露背景声音，实际业务须根据隐私要求选择允许的回退方式。</p></div>
     </div>
   </section>
 </div>
@@ -333,9 +340,9 @@ function el(tag,content,cls) {
   if(cls) node.className=cls;
   return node;
 }
-const trackNames = {reference:'主讲参考',mix:'混合输入',enhanced:'Hush 输出',delivered:'最终交付'};
+const trackNames = {reference:'主讲参考',mix:'混合输入',model:'原始 Hush',enhanced:'主讲保护',delivered:'最终交付'};
 const names = {cpu:'固定 CPU',adaptive:'动态选路',overload:'受控过载'};
-const colors = {reference:'#adc5e0',mix:'#8ebcff',enhanced:'#6ee6b8',delivered:'#84ebc3',
+const colors = {reference:'#adc5e0',mix:'#8ebcff',model:'#c7aeff',enhanced:'#6ee6b8',delivered:'#84ebc3',
   fallback:'#ffc16c',enhancedStatus:'#56cfa2',missing:'#ff948e',injection:'#c7aeff'};
 const statuses = {enhanced:['按时增强','good'],fallback:['原声回退','warn'],missing:['缺失或无效','bad']};
 const valid = value => Number.isFinite(value) && value>=0;
@@ -527,7 +534,7 @@ function updatePosition(t,force=false) {
   }
   put('predictionNote',run.name==='cpu'?'本组固定使用 CPU。预测只供参考，只有选中路径有本次执行记录。':
     '条形为候选路径的预计耗时。仅选中路径有本次实测，Metal 由 CPU 与 GPU 协作。');
-  put('scopeNote',run.name==='overload'&&f.stream===primary?'四轨试听与本组主流使用同一音频位置。':
+  put('scopeNote',run.name==='overload'&&f.stream===primary?'五轨试听与本组主流使用同一音频位置。':
     '当前为另一组或另一条流的记录。试听仍固定为受控过载组主流。');
 }
 function seek(t,pause=false) {
@@ -744,7 +751,18 @@ function init() {
   put('device',data.device);
   put('contention','三组运行完成的后台 Hush 批次数（每批 8 帧）　'+data.runs.map(r=>names[r.name]+' '+r.background_completed).join(' · '));
   const q=data.si_sdr_db;
-  put('quality','与主讲参考的 SI-SDR（越高越接近主讲）　混合输入 '+q.mix+' dB · Hush 输出 '+q.enhanced+' dB · 最终交付 '+q.delivered+' dB。本次为两段合成语音，音量变小不能证明主讲保真。');
+  put('quality','与主讲参考的 SI-SDR（越高越接近主讲）　混合输入 '+q.mix+' dB · 原始 Hush '+q.model+' dB · 主讲保护 '+q.enhanced+' dB · 最终交付 '+q.delivered+' dB。主讲保护限制了过强的抑制，保留原声音色。');
+  for (const r of data.quality_cases) {
+    const tr=el('tr');
+    const labels=['主讲','背景相对电平','混合输入','原始 Hush','主讲保护'];
+    [r.main,r.background_db===null?'单人':r.background_db+' dB',r.input_db===null?'—':r.input_db.toFixed(2)+' dB',
+     r.model_db.toFixed(2)+' dB',r.guard_db.toFixed(2)+' dB'].forEach((s,i)=>{
+       const td=el('td',s);td.dataset.label=labels[i];tr.append(td);
+    });
+    $('qualityRows').append(tr);
+  }
+  const net=data.rtc;
+  put('rtcSummary',(net.capture==='agora_observer_fixture'?'Agora 观察者接口测试':'PCM 适配器')+' · 回调 P99 '+net.callback_p99_ms.toFixed(3)+' ms · 实际发送 '+net.sent_packets+' 包 · 收到 '+net.received_packets+' 包 · 识别 '+net.detected_gaps+' 个模拟丢包');
   buildAudio();
   buildCompare();
   evidence();
