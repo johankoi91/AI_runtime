@@ -1,0 +1,56 @@
+{
+  "source": "Xcode 27.3 GPU Debugger exported voiceflow.gputrace.gpuprofiler_raw/streamData",
+  "sha256": "e1a37b5d8f60bc3e1065ca97c4296bc657a0d692cf482718c52d8a31141df970",
+  "device": "Apple M5 Pro",
+  "capture": "voiceflow.gputrace",
+  "aps_counter_timebase": [
+    125,
+    3
+  ],
+  "encoders": 2,
+  "aps_counter_info_count": 239,
+  "aps_pass_count": 17,
+  "command_buffers": [
+    {
+      "drawCallIndex": 0,
+      "drawFunctionIndex": 11,
+      "type": "compute",
+      "encIndex": 0,
+      "encID": 1285724421,
+      "batch": 0,
+      "path_by_capture_order": "VoiceFlow.Shader",
+      "command_buffer_ticks": [
+        1202505294778,
+        1202505446835
+      ]
+    },
+    {
+      "drawCallIndex": 1,
+      "drawFunctionIndex": 28,
+      "type": "compute",
+      "encIndex": 1,
+      "encID": 1285724425,
+      "batch": 1,
+      "path_by_capture_order": "VoiceFlow.TensorOps",
+      "command_buffer_ticks": [
+        1202505483349,
+        1202505489517
+      ]
+    }
+  ],
+  "summary_ui": {
+    "profiler_mode": "Full",
+    "gpu_time_ms": 6.43,
+    "performance_state": "Medium",
+    "execution_mode": "Overlapping",
+    "shader_share_percent": 94.8,
+    "tensorops_share_percent": 5.2,
+    "sampled_cores": 6,
+    "total_cores": 16,
+    "compute_encoders": 2,
+    "gpu_commands": 2,
+    "shader_pipeline": "product / MTLComputePipelineState 1",
+    "tensorops_pipeline": "product (2) / MTLComputePipelineState 2"
+  },
+  "note": "summary_ui transcribed from Xcode. Command buffer timestamps belong to one profiling pass. They are not the Summary GPU times. Capture order comes from capturePair."
+}

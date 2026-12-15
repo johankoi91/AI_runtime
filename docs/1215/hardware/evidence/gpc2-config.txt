@@ -1,0 +1,6 @@
+    Duration:             00:00:06.478
+    Instruments Version:  27.3 (27C47)
+    Template:             perf3
+    Target:               metal (5999, launched)
+    GPU:                  Counter Set: Performance Limiters
+    GPU:                  Shader Timeline: Disabled

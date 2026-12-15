@@ -52,12 +52,7 @@
 
 [独立 Metal 4 探针](../../../apps/voiceflow_metal.mm)比较 Accelerate、普通 Shader 和 MPP TensorOps，使用 FP16 输入、FP32 输出，对照常驻与显式复制、不同后台工作集。首轮 1024 阶常驻 TensorOps 空闲、小工作集、大工作集约为 301、304、356 μs。30 个条件下，加入已知后台工作集和数据驻留状态后，首轮 6 次改变选路、复跑 2 次，改变选择时各自中位耗时均下降。后台类型由实验给出，无法替代实际 DRAM 带宽计数器。
 
-M5 Pro 公开计数器枚举仅返回 GPUTimestamp。本轮分别采样了两类路径，另生成四个有标签的阶段。可确认 GPU 任务执行和数值正确，无法通过时间戳认定具体使用了 GPU Neural Accelerator。远端当前没有可用 Xcode Instruments 工具链。具备工具链后在同一台 M5 Pro 执行下列命令，核对 Metal System Trace 中的 Neural Accelerator Utilization 与四个阶段的时序。该证据仍待采集。
-
-```sh
-xcrun xctrace record --template 'Metal System Trace' --output "$PWD/vf.trace" \
-  --target-stdout "$PWD/vf-phases.json" --launch -- "$PWD/voiceflow_metal" --trace
-```
+[M5 Pro 硬件实测与复现](../hardware/README.md)补充了 Xcode 27.3 的硬件记录。独立 Hush 卷积负载在允许 ANE 和自动选择时分别对应 124 和 24 个硬件预测事件，仅 CPU 与空闲时均为 0。独立功耗采样复现了相同的趋势。TensorOps 通过数值校验，Metal System Trace 记录到 4,943 个匹配的 GPU 时间区间。关于 GPU 内部 Neural Accelerator 的归因，详见专项报告中的逐任务回放结果。
 
 [公开计数器](evidence/counters.json) · [带标签的对照阶段](evidence/phases.json) · [矩阵与压力数据](evidence/metal.json)
 

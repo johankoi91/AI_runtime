@@ -213,6 +213,11 @@ if(APPLE)
   target_compile_options(voiceflow_coreml PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)
   set_target_properties(voiceflow_coreml PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 
+  add_executable(voiceflow_ane_trace apps/voiceflow_ane_trace.mm)
+  target_link_libraries(voiceflow_ane_trace PRIVATE mini_runtime "-framework Foundation" "-framework CoreML")
+  target_compile_options(voiceflow_ane_trace PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)
+  set_target_properties(voiceflow_ane_trace PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+
   add_executable(route_hush apps/route_hush.mm)
   target_link_libraries(route_hush PRIVATE mini_runtime "-framework Foundation")
   target_compile_options(route_hush PRIVATE -fobjc-arc -Wall -Wextra -Wpedantic)

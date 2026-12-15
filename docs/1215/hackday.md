@@ -4,7 +4,7 @@
 
 声网 Hackday · Convo AI 与 RTC 音频链路 · 2026 年 12 月 15 日 · 完整方案
 
-> **当前交付重点**　[VoiceRuntime 核心设计与验收](runtime/README.md) · [五轨试听与时间轴](voiceflow/replay.html) · [硬件专项记录](voiceflow/README.md)。核心独立于 SDK，真实 Agora 频道不列入验收。下文保留最初的实施方案和排期。赛前工作按实际开发日期披露。
+> **当前交付重点**　[VoiceRuntime 核心设计与验收](runtime/README.md) · [五轨试听与时间轴](voiceflow/replay.html) · [原型验收](voiceflow/README.md) · [M5 Pro 硬件实测](hardware/README.md)。核心独立于 SDK，真实 Agora 频道不列入验收。下文保留最初的实施方案和排期。赛前工作按实际开发日期披露。
 
 > **给评委的第一句话**
 > 声流把分帧、跨帧记忆、计算调度和过载恢复做成一套可复用的框架，让开发者接入语音模型后，既能听到用户实际收到的声音，也能查清哪一帧迟到了、为什么迟到。

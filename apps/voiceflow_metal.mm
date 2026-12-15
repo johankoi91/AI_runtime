@@ -415,14 +415,46 @@ void tracePhases(id<MTLCommandQueue> queue, Pipeline plain, Pipeline mpp,
   }
 }
 
-int diagnostics(bool tracing) {
+// Record just one matched pair so the Metal debugger can inspect each kernel.
+// The document alone does not establish Neural Accelerator instruction counts.
+void capturePair(id<MTLCommandQueue> queue, Pipeline plain, Pipeline mpp,
+                 Input& input, const char* path, NSMutableArray* phases) {
+  auto manager = MTLCaptureManager.sharedCaptureManager;
+  if (![manager supportsDestination:MTLCaptureDestinationGPUTraceDocument])
+    throw std::runtime_error("GPU capture unavailable. Run with MTL_CAPTURE_ENABLED=1.");
+  auto desc = [MTLCaptureDescriptor new];
+  desc.captureObject = queue;
+  desc.destination = MTLCaptureDestinationGPUTraceDocument;
+  desc.outputURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+  if ([NSFileManager.defaultManager fileExistsAtPath:desc.outputURL.path])
+    throw std::runtime_error("capture destination already exists");
+  NSError* error = nil;
+  if (![manager startCaptureWithDescriptor:desc error:&error])
+    throw std::runtime_error(error ? error.localizedDescription.UTF8String : "cannot start capture");
+  try {
+    for (bool tensor : {false, true}) {
+      std::memset(input.z.contents, 0xff, input.z.length);
+      input.gpu<true>(queue, tensor ? mpp : plain, tensor, false);
+      const double diff = checkShared(input);
+      [phases addObject:@{@"path": tensor ? @"tensorops" : @"shader", @"dispatches": @1,
+                           @"max_abs_error": @(diff)}];
+      if (!(diff <= kTolerance)) throw std::runtime_error("captured kernel output mismatch");
+    }
+  } catch (...) {
+    [manager stopCapture];
+    throw;
+  }
+  [manager stopCapture];
+}
+
+int diagnostics(bool tracing, const char* capture = nullptr) {
   auto errors = [NSMutableArray array];
   auto inventory = [NSMutableArray array];
   auto candidates = [NSMutableArray array];
   auto phases = [NSMutableArray array];
   auto gpuRows = [NSMutableArray array];
   auto report = [NSMutableDictionary dictionaryWithDictionary:@{
-    @"schema": @"voiceflow.metal.counters.v1", @"mode": tracing ? @"trace" : @"counters",
+    @"schema": @"voiceflow.metal.counters.v1", @"mode": capture ? @"capture" : tracing ? @"trace" : @"counters",
     @"os": NSProcessInfo.processInfo.operatingSystemVersionString, @"errors": errors,
     @"counter_sets": inventory, @"candidate_names": candidates, @"phases": phases,
     @"unprofiled_controls": gpuRows, @"n": @1024, @"seed": @73, @"io": @"shared",
@@ -478,7 +510,9 @@ int diagnostics(bool tracing) {
       [gpuRows addObject:row];
       if (![row[@"correct"] boolValue]) throw std::runtime_error("unprofiled control failed");
     }
-    if (tracing) {
+    if (capture) {
+      capturePair(queue, plain, mpp, input, capture, phases);
+    } else if (tracing) {
       tracePhases(queue, plain, mpp, input, phases);
     } else if (stage || dispatch) {
       for (NSUInteger i = 0; i < sets.count; ++i) {
@@ -512,8 +546,9 @@ int main(int argc, char** argv) {
   @autoreleasepool {
     if (argc == 2 && !std::strcmp(argv[1], "--counters")) return diagnostics(false);
     if (argc == 2 && !std::strcmp(argv[1], "--trace")) return diagnostics(true);
+    if (argc == 3 && !std::strcmp(argv[1], "--capture")) return diagnostics(false, argv[2]);
     if (argc != 1) {
-      std::fprintf(stderr, "usage: voiceflow_metal [--counters|--trace]\n");
+      std::fprintf(stderr, "usage: voiceflow_metal [--counters|--trace|--capture OUTPUT.gputrace]\n");
       return 2;
     }
     auto errors = [NSMutableArray array];
