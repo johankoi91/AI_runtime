@@ -1,8 +1,9 @@
-#include "runtime/voiceflow.h"
+#include "runtime/voiceflow_stream.h"
 
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
+#include <exception>
 #include <limits>
 #include <mutex>
 #include <stdexcept>
@@ -17,77 +18,6 @@ Gain::Gain(float value) : multiplier_(value) {
 
 void Gain::process(PCM& samples, const Backend&, MemoryPool&) {
   for (float& v : samples) v *= multiplier_;
-}
-
-void SpeechGuard::apply(const PCM& dry, PCM& wet) {
-  double power = 0, residual = 0;
-  for (std::size_t i = 0; i < hop; ++i) {
-    power += double(dry[i]) * dry[i];
-    const double diff = double(wet[i]) - dry[i];
-    residual += diff * diff;
-  }
-  // A slowly decaying speech level sets the scale for quieter intervals.
-  // Bound the RMS change made to strong speech. Quiet gaps allow a larger
-  // suppression. No clean reference or future frame is used by the limiter.
-  const float rms = std::sqrt(power / hop);
-  peak_ = std::max(peak_ * .995f, rms);
-  const float ratio = rms / std::max(peak_, 1e-6f);
-  const float quiet = std::clamp((.16f - ratio)/.10f, 0.f, 1.f);
-  const float limit = .035f + .80f * quiet;
-  const float change = std::sqrt(residual / (power + 1e-14));
-  const float target = std::min(.90f, limit / std::max(change, 1e-6f));
-  // Cap the change immediately on speech onset, then release gradually.
-  const float end = target < mix_ ? target : mix_ + .45f * (target - mix_);
-  const float start = std::min(mix_, target);
-  for (std::size_t i = 0; i < hop; ++i) {
-    const float blend = start + (end - start) * (i + 1) / hop;
-    wet[i] = dry[i] + blend * (wet[i] - dry[i]);
-  }
-  mix_ = end;
-}
-
-Hush::Hush(const HushModel& model, const Backend& initial, bool protect,
-           std::function<void(const PCM&)> observe_model)
-    : session_(model, initial), protect_(protect), observe_model_(std::move(observe_model)) {
-  if (model.config.hop_size != hop || model.config.fft_size != 2 * hop ||
-      model.config.sample_rate != 16000)
-    throw std::invalid_argument("VoiceFlow requires 16kHz 320/160 Hush");
-}
-
-void Hush::process(PCM& samples, const Backend& backend, MemoryPool& pool) {
-  const PCM current = samples;
-  session_.set_backend(backend);
-  const auto result = session_.process_audio(
-      AudioFrame::mono_16k({samples.begin(), samples.end()}), "feat_erb", "feat_spec",
-      "m", backend, pool);
-  if (result.sample_count() != hop) throw std::runtime_error("invalid Hush output size");
-  std::copy_n(result.samples().begin(), hop, samples.begin());
-  if (pending_ && observe_model_) observe_model_(samples);
-  if (pending_ && protect_) guard_.apply(previous_, samples);
-  previous_ = current;
-  pending_ = true;
-}
-
-bool Hush::finish(PCM& samples, const Backend& backend, MemoryPool& pool) {
-  if (!pending_) return false;
-  samples.fill(0);
-  process(samples, backend, pool);
-  pending_ = false;
-  return true;
-}
-
-void Hush::reset() {
-  session_.reset();
-  guard_.reset();
-  previous_.fill(0);
-  pending_ = false;
-}
-
-Chain hush_chain(const HushModel& model, const Backend& initial, std::optional<float> gain) {
-  Chain nodes;
-  nodes.emplace_back(std::make_unique<Hush>(model, initial));
-  if (gain) nodes.emplace_back(std::make_unique<Gain>(*gain));
-  return nodes;
 }
 
 namespace {
@@ -109,13 +39,36 @@ struct Ring {
   void clear() { head = count = 0; }
 };
 
-struct Input {
+// Only these fields travel with a delayed output. PCM history belongs to the
+// processor. A valid count of zero denotes an empty slot, never a real step.
+struct Source {
   Key key{};
   Time enqueued{};
   std::size_t valid = 0, depth = 0;
+};
+
+struct Input : Source {
   PCM samples{};
   bool finish = false;
 };
+
+using Delays = std::array<bool, max_pipeline_nodes>;
+
+PipelinePlan inspect_chain(const Chain& nodes, Delays* delays) {
+  if (nodes.empty() || nodes.size() > max_pipeline_nodes)
+    throw std::invalid_argument("invalid audio pipeline length");
+  PipelinePlan plan{0, nodes.size()};
+  for (std::size_t i = 0; i < nodes.size(); ++i) {
+    if (!nodes[i]) throw std::invalid_argument("null processor");
+    const auto spec = nodes[i]->spec();
+    if (spec.format.channels != 1 || spec.format.sample_rate != 16000 ||
+        spec.step != hop || spec.delay_steps > 1)
+      throw std::invalid_argument("unsupported audio processor format or delay");
+    plan.delay_steps += spec.delay_steps;
+    if (delays) (*delays)[i] = spec.delay_steps == 1;
+  }
+  return plan;
+}
 
 std::size_t checked_size(std::size_t n) {
   if (n < 2 || n > 4096) throw std::invalid_argument("invalid audio queue capacity");
@@ -123,9 +76,15 @@ std::size_t checked_size(std::size_t n) {
 }
 }  // namespace
 
+PipelinePlan compile_plan(const Chain& nodes) {
+  return inspect_chain(nodes, nullptr);
+}
+
 struct StreamSession::Impl {
   const std::uint64_t id;
   Chain nodes;
+  Delays delayed{};
+  std::array<Source, max_pipeline_nodes> pending{};
   ComputeScheduler& scheduler;
   const Backend& cpu;
   const Backend& metal;
@@ -143,18 +102,12 @@ struct StreamSession::Impl {
   std::thread worker;
 
   Impl(std::uint64_t stream, Chain processors, ComputeScheduler& jobs, const Backend& host,
-       const Backend& gpu, std::string key, std::size_t capacity)
+       const Backend& gpu, std::string key, std::size_t capacity, std::uint64_t first_sample)
       : id(stream), nodes(std::move(processors)), scheduler(jobs), cpu(host), metal(gpu),
         signature(std::move(key)), input(checked_size(capacity)), output(capacity) {
-    if (nodes.empty()) throw std::invalid_argument("empty audio pipeline");
-    for (std::size_t i = 0; i < nodes.size(); ++i) {
-      if (!nodes[i]) throw std::invalid_argument("null processor");
-      const auto spec = nodes[i]->spec();
-      if (spec.format.channels != 1 || spec.format.sample_rate != 16000 || spec.step != hop ||
-          spec.delay_steps > (i == 0 ? 1u : 0u))
-        throw std::invalid_argument("unsupported audio processor format or delay");
-      nodes[i]->prepare();
-    }
+    next = first_sample;
+    inspect_chain(nodes, &delayed);
+    for (auto& node : nodes) node->prepare();
     worker = std::thread([this] { run(); });
   }
 
@@ -176,12 +129,51 @@ struct StreamSession::Impl {
     block = {};
   }
 
+  // A normal step starts at node 0. A drain starts at the next processor
+  // holding real input and feeds its final output through the suffix only.
+  Result advance(const Input& block, std::size_t first) {
+    Result result;
+    result.samples = block.samples;
+    result.route = scheduler.submit(id, signature, [&](ComputePath path) {
+#ifdef __OBJC__
+      @autoreleasepool {
+#endif
+        result.started = Clock::now();
+        const Backend& backend = path == ComputePath::CPU ? cpu : metal;
+        pool.reset();
+        Source source = block;
+        std::size_t i = first;
+        if (block.finish) {
+          if (!nodes[i]->finish(result.samples, backend, pool))
+            throw std::runtime_error("missing delayed tail");
+          source = std::exchange(pending[i], Source{});
+          ++i;
+        }
+        for (; i < nodes.size() && source.valid; ++i) {
+          nodes[i]->process(result.samples, backend, pool);
+          if (delayed[i]) std::swap(source, pending[i]);
+        }
+        if (source.valid) {
+          result.key = source.key;
+          result.valid = source.valid;
+          result.enqueued = source.enqueued;
+          result.depth = source.depth;
+          for (float sample : result.samples)
+            if (!std::isfinite(sample)) throw std::runtime_error("non-finite output");
+          std::fill(result.samples.begin() + result.valid, result.samples.end(), 0);
+        }
+        result.pool_bytes = pool.used_bytes();
+#ifdef __OBJC__
+      }
+#endif
+    }).get();
+    return result;
+  }
+
   // Only this worker changes epochs in the model. An old operation can finish,
   // but its state is discarded before processing the next epoch's first block.
   void run() {
     std::uint64_t working_epoch = 0;
-    std::optional<Input> delayed;
-    const bool delay = nodes.front()->spec().delay_steps == 1;
     for (;;) {
       std::unique_lock lock(mutex);
       changed.wait(lock, [&] { return stopping || (!failure && input.count); });
@@ -189,58 +181,35 @@ struct StreamSession::Impl {
       auto block = input.pop();
       counters.active = true;
       lock.unlock();
-      Result result;
-      bool produced = false;
       std::exception_ptr error;
       try {
         if (working_epoch != block.key.epoch) {
           for (auto& n : nodes) n->reset();
-          delayed.reset();
+          pending.fill({});
           working_epoch = block.key.epoch;
         }
-        const Input* source = delay ? (delayed ? &*delayed : nullptr) :
-                                      (block.finish ? nullptr : &block);
-        if (source) {
-          result.key = source->key;
-          result.valid = source->valid;
-          result.enqueued = source->enqueued;
-          result.depth = source->depth;
-          produced = true;
-        }
-        if (!block.finish || produced) {
-          result.samples = block.samples;
-          result.route = scheduler.submit(id, signature, [&](ComputePath path) {
-#ifdef __OBJC__
-            @autoreleasepool {
-#endif
-              result.started = Clock::now();
-              const Backend& backend = path == ComputePath::CPU ? cpu : metal;
-              pool.reset();
-              if (block.finish) {
-                if (!nodes.front()->finish(result.samples, backend, pool))
-                  throw std::runtime_error("missing delayed tail");
-              } else {
-                nodes.front()->process(result.samples, backend, pool);
-              }
-              if (produced) {
-                for (std::size_t i = 1; i < nodes.size(); ++i)
-                  nodes[i]->process(result.samples, backend, pool);
-                for (float sample : result.samples)
-                  if (!std::isfinite(sample)) throw std::runtime_error("non-finite output");
-                std::fill(result.samples.begin() + result.valid, result.samples.end(), 0);
-              }
-              result.pool_bytes = pool.used_bytes();
-#ifdef __OBJC__
+        // One flush marker drains a finite chain in upstream-to-downstream
+        // order. A short stream may fill a later node only during this loop.
+        for (std::size_t first = 0; first < nodes.size(); ++first) {
+          if (block.finish && !pending[first].valid) continue;
+          auto result = advance(block, first);
+          lock.lock();
+          if (stopping || block.key.epoch != epoch) break;
+          if (result.valid) {
+            if (output.count == output.slots.size()) {
+              output.pop();
+              ++counters.output_full;
             }
-#endif
-          }).get();
+            result.ready = Clock::now();
+            output.push(result);
+          }
+          if (!block.finish) break;
+          lock.unlock();
         }
-        if (delay && !block.finish) delayed = block;
-        else delayed.reset();
       } catch (...) {
         error = std::current_exception();
       }
-      lock.lock();
+      if (!lock.owns_lock()) lock.lock();
       counters.active = false;
       counters.workspace_peak = std::max(counters.workspace_peak, pool.peak_bytes());
       if (block.key.epoch != epoch) {
@@ -248,13 +217,6 @@ struct StreamSession::Impl {
       } else if (error) {
         failure = error;
         input.clear();
-      } else if (produced) {
-        if (output.count == output.slots.size()) {
-          output.pop();
-          ++counters.output_full;
-        }
-        result.ready = Clock::now();
-        output.push(result);
       }
       lock.unlock();
       changed.notify_all();
@@ -264,9 +226,9 @@ struct StreamSession::Impl {
 
 StreamSession::StreamSession(std::uint64_t id, Chain nodes, ComputeScheduler& jobs,
                              const Backend& cpu, const Backend& metal, std::string key,
-                             std::size_t capacity)
+                             std::size_t capacity, std::uint64_t first_sample)
     : impl_(std::make_unique<Impl>(id, std::move(nodes), jobs, cpu, metal,
-                                   std::move(key), capacity)) {}
+                                   std::move(key), capacity, first_sample)) {}
 StreamSession::~StreamSession() = default;
 
 Push StreamSession::submit(AudioBlock block) {

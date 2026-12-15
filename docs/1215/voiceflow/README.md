@@ -1,5 +1,7 @@
 # 声流 Runtime · 第二轮验收
 
+> 当前重点为[独立 Runtime 的接口、生命周期和验收](../runtime/README.md)。本页归档前一轮应用与硬件实验。无需执行 RTC 相关用例即可构建和验证核心层。
+
 2026 年 12 月 15 日 · 赛前原型 · M5 Pro Mac mini，24 GB，macOS 27.0 · 上一版 `61540d1`
 
 [五轨试听与逐帧回放](replay.html) · [Mac 实机截图](preview.png) · [RTC 回调接入](rtc.md) · [首轮数据](evidence/summary.json) · [复跑数据](evidence/repeat.json)

@@ -1,0 +1,16 @@
+[PASS] two delays / empty finish
+[PASS] two delays / sub-hop input
+[PASS] two delays / single full step
+[PASS] two delays / exact multiple
+[PASS] two delays / variable blocks and tail
+[PASS] bounded unconsumed window and retry
+[PASS] invalid configurations and signatures
+[PASS] stream limit and reservation release
+[PASS] reset with old callback in flight
+[PASS] default silence and late completion
+[PASS] opt-in aligned fallback and late completion
+[PASS] stream and background outlive runtime facade
+[PASS] background admission, failure and drain
+[PASS] backend validation and CPU fallback
+[PASS] partial input and independent trace overflow
+VoiceRuntime tests: 15 passed, 0 failed

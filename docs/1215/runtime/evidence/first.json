@@ -1,0 +1,50 @@
+{
+  "device": "Apple M5 Pro",
+  "os": "27.0",
+  "samples": 165905,
+  "runs": {
+    "cpu": {
+      "frames": 1037,
+      "enhanced": 958,
+      "fallback": 79,
+      "p99_ms": 37.786,
+      "metal": 0,
+      "peak_queue": 3,
+      "trace_dropped": 0,
+      "late_results": 79,
+      "background": 62,
+      "max_abs_error": 0
+    },
+    "adaptive": {
+      "frames": 1037,
+      "enhanced": 1031,
+      "fallback": 6,
+      "p99_ms": 29.622,
+      "metal": 60,
+      "peak_queue": 3,
+      "trace_dropped": 0,
+      "late_results": 6,
+      "background": 62,
+      "max_abs_error": 2.9802322387695312e-08
+    },
+    "overload": {
+      "frames": 1037,
+      "enhanced": 1009,
+      "fallback": 28,
+      "p99_ms": 65.297,
+      "metal": 60,
+      "peak_queue": 10,
+      "trace_dropped": 0,
+      "late_results": 28,
+      "background": 62,
+      "max_abs_error": 2.9802322387695312e-08
+    }
+  },
+  "checks": {
+    "timeline": true,
+    "route": true,
+    "pcm_alignment": true,
+    "recovery": true
+  },
+  "trace_sha256": "53b4e5b4ec9a42cebb16f5161b7c45c35a1dbdd72315626d0c2106222a457aa1"
+}

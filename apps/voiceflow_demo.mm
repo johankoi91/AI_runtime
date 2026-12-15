@@ -7,14 +7,15 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
-#include <future>
+#include <memory>
 #include <iostream>
 #include <numeric>
 #include <stdexcept>
 #include <thread>
 #include "runtime/cpu_backend.h"
 #include "runtime/metal_backend.h"
-#include "runtime/voiceflow.h"
+#include "runtime/voice_runtime.h"
+#include "runtime/voiceflow_hush.h"
 
 namespace {
 using namespace runtime;
@@ -25,7 +26,7 @@ using Frames = std::vector<AudioFrame>;
 constexpr std::size_t capacity = 12;
 constexpr auto budget = 30ms;
 constexpr auto step = 10ms;
-constexpr int stream_id = 1;
+constexpr int delay_ticks = budget / step;
 
 double ms(Time start, Time end) {
   return std::chrono::duration<double, std::milli>(end-start).count();
@@ -64,9 +65,9 @@ struct Inject final : Processor {
 };
 
 struct Lab {
-  HushModel model;
-  CPUBackend host;
-  MetalBackend gpu;
+  std::shared_ptr<const HushModel> model;
+  std::shared_ptr<CPUBackend> host = std::make_shared<CPUBackend>();
+  std::shared_ptr<MetalBackend> gpu = std::make_shared<MetalBackend>();
   Frames batch;
   CostTable costs;
   std::vector<PCM> input;
@@ -74,7 +75,7 @@ struct Lab {
   std::string out;
 
   Lab(const std::string& bundle, Audio foreground, Audio other, std::string directory)
-      : model(HushModel::load(bundle)), samples(foreground.size()), out(std::move(directory)) {
+      : model(std::make_shared<HushModel>(HushModel::load(bundle))), samples(foreground.size()), out(std::move(directory)) {
     if (samples < 4 * 16000 || samples > 60 * 16000 || other.size() < 8*hop ||
         rms(other) < 1e-6 || rms(foreground) < 1e-6)
       throw std::invalid_argument("need 4..60 seconds of non-silent 16 kHz speech");
@@ -102,7 +103,7 @@ struct Lab {
     for (int size : {1,8}) {
       const Frames chunk(batch.begin(),batch.begin()+size);
       auto calibrate = [&](const Backend& backend) {
-        HushStreamSession session(model,backend);
+        HushStreamSession session(*model,backend);
         MemoryPool pool;
         std::array<double,7> times{};
         for (int i=-3;i<7;++i) {
@@ -117,7 +118,7 @@ struct Lab {
         std::sort(times.begin(),times.end());
         return times[3];
       };
-      costs.emplace(size==1?"hush/1":"hush/8",ServiceCost{calibrate(host),calibrate(gpu)});
+      costs.emplace(size==1?"hush/1":"hush/8",ServiceCost{calibrate(*host),calibrate(*gpu)});
     }
   }
 
@@ -130,88 +131,104 @@ struct Lab {
       delays[count/4] = 40;
       delays[2*count/3] = 80;
     }
-    HushStreamSession background(model,host);
-    MemoryPool bg_pool;
-    std::vector<std::future<RouteResult>> background_jobs;
-    background_jobs.reserve(count/8+1);
-    ComputeScheduler scheduler(costs, fixed?RoutingPolicy::CPUOnly:RoutingPolicy::Adaptive, 16);
+    RuntimeOptions config;
+    config.policy = fixed ? RoutingPolicy::CPUOnly : RoutingPolicy::Adaptive;
+    VoiceRuntime runtime(host, gpu, costs, config);
     Audio raw_model;
     raw_model.reserve(input.size() * hop);
-    Chain chain;
-    chain.emplace_back(std::make_unique<Hush>(model,host,true,[&](const PCM& block) {
-      raw_model.insert(raw_model.end(), block.begin(), block.end());
-    }));
-    chain.emplace_back(std::make_unique<Gain>(1.f));
-    chain.push_back(std::make_unique<Inject>(delays));
-    StreamSession session(stream_id,std::move(chain),scheduler,host,gpu,"hush/1",capacity);
+    Pipeline speech{"hush/1", [weights=model, &raw_model, &delays](const Backend& cpu) {
+      Chain chain;
+      chain.emplace_back(std::make_unique<Hush>(*weights, cpu, true, [&](const PCM& block) {
+        raw_model.insert(raw_model.end(), block.begin(), block.end());
+      }));
+      chain.emplace_back(std::make_unique<Gain>(1.f));
+      chain.push_back(std::make_unique<Inject>(delays));
+      return chain;
+    }};
+    HushStreamSession background(*model,*host);
+    MemoryPool bg_pool;
+    auto lane = runtime.background();
     // Only the diagnostic recorder keeps full sequences. The streaming session
     // has fixed input/output capacities and a single partial block.
     struct Event {
       Result result;
-      bool done = false;
       double memory = 0;
       std::size_t sampled_depth = 0;
       Delivery sent;
       double consume_ms = 0;
     };
     std::vector<Event> events(count);
+    const auto t0 = Clock::now()+50ms;
+    StreamOptions options;
+    options.first_release = t0;
+    options.budget = budget;
+    options.capacity = capacity;
+    options.late = LateAction::AlignedInput;  // synthetic demo recordings only
+    auto session = runtime.open(std::move(speech), options);
     std::size_t received = 0;
     auto drain = [&]() {
       Result result;
-      while (session.poll(result)) {
+      while (session->poll_trace(result)) {
         const std::size_t index = result.key.sample/hop;
         if (index >= input.size() || index != received || result.key.epoch != 1 ||
-            result.key.stream != stream_id || result.key.sample%hop ||
+            result.key.stream != session->id() || result.key.sample%hop ||
             result.valid != std::min(hop,samples-index*hop))
           throw std::runtime_error("bad output sample timeline");
         events[index].result = result;
-        events[index].done = true;
         ++received;
       }
     };
     double memory = footprint();
-    const auto t0 = Clock::now()+20ms;
-    for (int tick=0;tick<count+3;++tick) {
+    for (int tick=0;tick<count+delay_ticks;++tick) {
       std::this_thread::sleep_until(t0+tick*step);
       drain();
-      if (tick>=3) {
-        const int i = tick-3;
-        auto& event = events[i];
-        event.sent = deliver({stream_id,1,i*hop}, t0+i*step+budget,
-                             event.done?&event.result:nullptr, &input[i]);
-        event.consume_ms = ms(t0,Clock::now());
+      if (tick >= delay_ticks) {
+        const int i = tick-delay_ticks;
+        Packet packet;
+        if (session->read(Clock::now(), packet) != Read::Ready || packet.key.sample != i*hop)
+          throw std::runtime_error("missing scheduled output");
+        events[i].sent = packet.delivery;
+        events[i].consume_ms = ms(t0,Clock::now());
       }
       if (tick < count) {
         // A real eight-step inference in a separate session contends for the
         // same worker. Same arrival sequence in all three experiments.
         if (tick>=count/5 && tick<4*count/5 && tick%10==0) {
-          background_jobs.emplace_back(scheduler.submit(2,"hush/8",[&](ComputePath path) {
+          if (!lane->try_submit("hush/8",[&](const Backend& b) {
             @autoreleasepool {
-              const Backend& b = path==ComputePath::CPU ? static_cast<const Backend&>(host) : gpu;
               background.set_backend(b);
               bg_pool.reset();
               const auto result = background.process_audio_batch(batch,"feat_erb","feat_spec","m",b,bg_pool);
               if (result.size()!=batch.size()) throw std::runtime_error("background job failed");
             }
-          }));
+          })) throw std::runtime_error("background load exceeded trace interval");
         }
         AudioBlock block{tick*hop,std::span<const float>(input[tick].data(),std::min(hop,samples-tick*hop))};
-        Push status;
-        do { status = session.submit(block); } while (status==Push::Busy);
+        // Only this offline, paced producer may retry. The stream API itself
+        // never waits for a busy worker or overwrites unconsumed input.
+        auto status = session->push(block);
+        for (int retry = 0; retry < 8 && status == Push::Busy; ++retry) {
+          std::this_thread::yield();
+          status = session->push(block);
+        }
         if (status!=Push::Accepted) throw std::runtime_error("unhandled input gap");
         if (tick%10==0) memory = footprint();
-        events[tick].sampled_depth = session.stats().queued;
+        events[tick].sampled_depth = session->metrics().processing.queued;
         events[tick].memory = memory;
-        if (tick==count-1 && session.flush()!=Push::Accepted)
+        if (tick==count-1 && session->finish()!=Push::Accepted)
           throw std::runtime_error("cannot enqueue tail");
       }
     }
-    if (!session.wait(5s)) throw std::runtime_error("worker did not drain");
+    if (!session->wait(5s)) throw std::runtime_error("worker did not drain");
     drain();
     if (received!=input.size()) throw std::runtime_error("incomplete output trace");
-    for (auto& job : background_jobs) job.get();
-
-    const auto stats = session.stats();
+    lane->wait();
+    Packet tail;
+    const auto metrics = session->metrics();
+    if (session->read(Clock::now(),tail) != Read::End || metrics.delivered != input.size() ||
+        metrics.missing || metrics.trace_dropped || metrics.enhanced + metrics.fallback != metrics.delivered)
+      throw std::runtime_error("delivery accounting mismatch");
+    const auto stats = metrics.processing;
     NSMutableArray* rows = [NSMutableArray arrayWithCapacity:count];
     Audio enhanced, delivered;
     int fallback = 0, metal = 0;
@@ -253,8 +270,10 @@ struct Lab {
               << " metal=" << metal << " max_error=" << max_error << " peak=" << stats.high_water << '\n';
     return @{@"name":name,@"frames":rows,@"capacity":@(capacity),@"budget_ms":@(budget.count()),
       @"high_water":@(stats.high_water),@"dropped":@(stats.input_full+stats.output_full),
-      @"max_error":@(max_error),@"background_completed":@(background_jobs.size()),
-      @"workspace_peak":@(stats.workspace_peak)};
+      @"max_error":@(max_error),@"background_completed":@(lane->completed()),
+      @"workspace_peak":@(stats.workspace_peak),@"epoch":@(metrics.epoch),
+      @"trace_dropped":@(metrics.trace_dropped),@"late_results":@(metrics.late_results),
+      @"runtime_delivered":@(metrics.delivered),@"pipeline_delay":@(session->plan().delay_steps)};
   }
 };
 }  // namespace

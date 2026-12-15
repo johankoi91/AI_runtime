@@ -1,0 +1,2 @@
+offset=0 valid=160 first=0.25
+offset=160 valid=90 first=0.25

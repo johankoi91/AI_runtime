@@ -1,5 +1,7 @@
 # 声流 Runtime 的录音回调与本地 RTP 环回
 
+> 该适配器属于可选扩展。当前 CMake 目标 `voiceflow_rtc_adapter` 已从核心分离；手工链接以下示例时须把 `libvoiceflow_rtc_adapter.a` 放在 `libmini_runtime.a` 前，或直接加入 `src/voiceflow_rtc.cpp`。独立核心的使用方式见 [VoiceRuntime](../runtime/README.md)。
+
 ## 这条链路能验证什么
 
 两段仓库自带的中文合成语音按固定比例混音。发送端每 10 ms 提供一帧，Hush 在工作线程中增强，录音回调按原有节拍原位写回。两个 UDP 端点仅绑定本机 `127.0.0.1` 的临时端口，接收线程独立检查 RTP 包并按计划时刻消费。程序不访问麦克风、不创建 Agora 引擎、不使用凭据、不加入频道。

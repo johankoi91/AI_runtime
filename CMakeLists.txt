@@ -5,8 +5,9 @@ project(mini_llm_runtime LANGUAGES CXX)
 set(HUSH_MODEL_BUNDLE_PATH "/tmp/hush-real-model.tar.gz" CACHE FILEPATH
     "Hush model bundle to embed in the macOS app")
 
-find_package(ZLIB REQUIRED)
+option(VOICEFLOW_CORE_ONLY "Build the standalone runtime without model adapters and apps" OFF)
 find_package(Threads REQUIRED)
+include(CTest)
 
 if(APPLE)
   enable_language(OBJCXX)
@@ -14,25 +15,17 @@ endif()
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_library(mini_runtime
+# The same object files are included in both archives so existing clients
+# linking libmini_runtime.a directly remain compatible.
+add_library(voiceflow_objects OBJECT
+  src/voice_runtime.cpp
   src/voiceflow.cpp
-  src/voiceflow_rtc.cpp
   src/compute_scheduler.cpp
   src/audio.cpp
   src/wav.cpp
   src/spectral.cpp
   src/tensor.cpp
   src/memory_pool.cpp
-  src/weights.cpp
-  src/onnx_weights.cpp
-  src/onnx_plan.cpp
-  src/hush_bundle.cpp
-  src/hush_model.cpp
-  src/hush_session.cpp
-  src/hush_frontend.cpp
-  src/onnx_executor.cpp
-  src/graph.cpp
-  src/executor.cpp
   src/backend/cpu_backend.cpp
   src/kernels/cpu/add.cpp
   src/kernels/cpu/mul.cpp
@@ -46,9 +39,69 @@ add_library(mini_runtime
   src/kernels/cpu/shape.cpp
   src/kernels/cpu/matmul.cpp
 )
-
+target_compile_features(voiceflow_objects PUBLIC cxx_std_20)
+target_include_directories(voiceflow_objects PUBLIC ${PROJECT_SOURCE_DIR}/include)
+target_link_libraries(voiceflow_objects PUBLIC Threads::Threads)
 if(APPLE)
   set_source_files_properties(src/voiceflow.cpp PROPERTIES LANGUAGE OBJCXX)
+  target_compile_options(voiceflow_objects PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+  target_link_libraries(voiceflow_objects PUBLIC "-framework Foundation")
+endif()
+if(NOT MSVC)
+  target_compile_options(voiceflow_objects PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_library(voiceflow_core STATIC)
+target_link_libraries(voiceflow_core PUBLIC voiceflow_objects)
+add_library(VoiceFlow::Core ALIAS voiceflow_core)
+
+add_executable(voiceflow_example examples/voiceflow_core.cpp)
+target_link_libraries(voiceflow_example PRIVATE VoiceFlow::Core)
+set_target_properties(voiceflow_example PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+
+if(BUILD_TESTING)
+  add_executable(voice_runtime_tests tests/voice_runtime_tests.cpp)
+  target_link_libraries(voice_runtime_tests PRIVATE VoiceFlow::Core)
+  set_target_properties(voice_runtime_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+  add_test(NAME voice_runtime_tests COMMAND voice_runtime_tests)
+  add_executable(compute_scheduler_tests tests/compute_scheduler_tests.cpp)
+  target_link_libraries(compute_scheduler_tests PRIVATE VoiceFlow::Core)
+  set_target_properties(compute_scheduler_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+  add_test(NAME compute_scheduler_tests COMMAND compute_scheduler_tests)
+  add_test(NAME voiceflow_example COMMAND voiceflow_example)
+endif()
+
+install(TARGETS voiceflow_core ARCHIVE DESTINATION lib COMPONENT VoiceFlowCore)
+install(FILES
+  include/runtime/voice_runtime.h include/runtime/voiceflow_stream.h
+  include/runtime/compute_scheduler.h include/runtime/cpu_backend.h
+  include/runtime/backend.h include/runtime/audio.h include/runtime/memory_pool.h
+  include/runtime/storage.h include/runtime/tensor.h include/runtime/dtype.h
+  include/runtime/trace.h DESTINATION include/runtime COMPONENT VoiceFlowCore)
+install(FILES examples/voiceflow_core.cpp DESTINATION examples COMPONENT VoiceFlowCore)
+
+if(VOICEFLOW_CORE_ONLY)
+  return()
+endif()
+
+find_package(ZLIB REQUIRED)
+add_library(mini_runtime
+  src/voiceflow_hush.cpp
+  src/weights.cpp
+  src/onnx_weights.cpp
+  src/onnx_plan.cpp
+  src/hush_bundle.cpp
+  src/hush_model.cpp
+  src/hush_session.cpp
+  src/hush_frontend.cpp
+  src/onnx_executor.cpp
+  src/graph.cpp
+  src/executor.cpp
+)
+target_link_libraries(mini_runtime PRIVATE voiceflow_objects)
+add_library(voiceflow_rtc_adapter STATIC EXCLUDE_FROM_ALL src/voiceflow_rtc.cpp)
+target_link_libraries(voiceflow_rtc_adapter PUBLIC mini_runtime)
+
+if(APPLE)
   target_sources(mini_runtime PRIVATE
     src/backend/metal_backend.mm
     src/telemetry/influxdb_sink.mm
@@ -123,7 +176,7 @@ set_target_properties(hush_inspect PROPERTIES
 if(APPLE)
   set(VOICEFLOW_AGORA_HEADERS "" CACHE PATH "Optional Agora RTC C++ SDK Headers directory")
   add_executable(voiceflow_rtc apps/voiceflow_rtc.cpp)
-  target_link_libraries(voiceflow_rtc PRIVATE mini_runtime)
+  target_link_libraries(voiceflow_rtc PRIVATE voiceflow_rtc_adapter)
   set_target_properties(voiceflow_rtc PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
   if(VOICEFLOW_AGORA_HEADERS)
     target_include_directories(voiceflow_rtc SYSTEM PRIVATE "${VOICEFLOW_AGORA_HEADERS}")
@@ -206,20 +259,18 @@ if(APPLE)
       --identifier com.airuntime.hush-metal "$<TARGET_BUNDLE_DIR:hush_mic_ui>")
 endif()
 
-include(CTest)
-
 if(BUILD_TESTING)
   add_executable(voiceflow_quality tests/voiceflow_quality.cpp)
   target_link_libraries(voiceflow_quality PRIVATE mini_runtime)
   set_target_properties(voiceflow_quality PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
   add_executable(voiceflow_rtc_tests tests/voiceflow_rtc_tests.cpp)
-  target_link_libraries(voiceflow_rtc_tests PRIVATE mini_runtime)
+  target_link_libraries(voiceflow_rtc_tests PRIVATE voiceflow_rtc_adapter)
   set_target_properties(voiceflow_rtc_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
   add_test(NAME voiceflow_rtc_tests COMMAND voiceflow_rtc_tests)
   if(APPLE AND VOICEFLOW_AGORA_HEADERS)
     add_executable(voiceflow_rtc_agora tests/voiceflow_rtc_agora.cpp)
     target_include_directories(voiceflow_rtc_agora SYSTEM PRIVATE "${VOICEFLOW_AGORA_HEADERS}")
-    target_link_libraries(voiceflow_rtc_agora PRIVATE mini_runtime)
+    target_link_libraries(voiceflow_rtc_agora PRIVATE voiceflow_rtc_adapter)
     set_target_properties(voiceflow_rtc_agora PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
     add_test(NAME voiceflow_rtc_agora COMMAND voiceflow_rtc_agora)
   endif()
@@ -250,10 +301,6 @@ if(BUILD_TESTING)
         "${PROJECT_SOURCE_DIR}/apps/resources/hush-demo-background.wav")
     endif()
   endif()
-  add_executable(compute_scheduler_tests tests/compute_scheduler_tests.cpp)
-  target_link_libraries(compute_scheduler_tests PRIVATE mini_runtime)
-  set_target_properties(compute_scheduler_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
-  add_test(NAME compute_scheduler_tests COMMAND compute_scheduler_tests)
   add_executable(mini_runtime_tests tests/runtime_tests.cpp)
   target_link_libraries(mini_runtime_tests PRIVATE mini_runtime)
   set_target_properties(mini_runtime_tests PROPERTIES
