@@ -2,6 +2,8 @@
 
 2026-12-15 · Mac mini · Apple M5 Pro，16 核 GPU，24 GB 统一内存 · macOS 27.0 (26A425) · Xcode / Instruments 27.3 (27C47)
 
+**两个硬件单元均在各自的独立实验中得到验证。** Xcode 逐编码器回放显示，TensorOps 的 GPU Neural Accelerator 利用率为 **92.72%**，普通 Shader 为 **0.00%**。独立 ANE 在 Hush 单层卷积负载期间出现 **148 个硬件预测事件**。这两组数据都不能用来推算整条语音链路的加速比。
+
 ## 独立 Neural Engine
 
 **Hush 编码器的一层卷积在负载期间有明确的 ANE 硬件活动。** 从真实权重包读取 `/erb_conv1/erb_conv1.1/Conv` 的 1×1 卷积权重与偏置，输入是四组轮换的合成激活，形状为 1×16×32×16。三个 Core ML 配置分别预热 10 次，逐次回读输出。每段持续推理 2 秒，相邻阶段留 1 秒空闲。
@@ -36,7 +38,18 @@
 
 ### Xcode GPU Debugger 逐任务回放
 
+**确认 TensorOps 在这次矩阵乘法回放中使用了 GPU Neural Accelerator。** 在 Performance → Counters → Encoders → Performance Limiters 中逐行核对，结果如下。
+
+| 编码器 | Execution Cost | Neural Accelerator Limiter | Neural Accelerator Utilization |
+| --- | ---: | ---: | ---: |
+| 4 · VoiceFlow.Shader (2) | 94.798% | 0.00% | **0.00%** |
+| 21 · VoiceFlow.TensorOps (2) | 5.202% | 92.82% | **92.72%** |
+
+按这台 M5 Pro 上的 [Xcode 计数器定义](evidence/gpu-counter-definitions.json)，Limiter 指尝试执行矩阵乘法的相对负载，Utilization 衡量实际执行相对于峰值的比例。**92.72% 是该编码器回放时的利用率**，不能解释为耗时下降 92.72%、调度命中率或所有 16 个 GPU 核心的平均占用率。
+
 [独立捕获](evidence/pair.json)只提交两次计算。Xcode 在原机以 Full 模式回放，Performance 页显示 16 个核心中采样了 6 个，合计 6.43 ms。普通 Shader 是第 0 批、管线 1，TensorOps 是第 1 批、管线 2。两者在该次回放中分别占 94.80% 与 5.20%。[回放索引和原始数据指纹](evidence/gpu-replay.json)保存了两条编码器标识，便于与原始报告核对。回放耗时与上面的连续运行测量分开报告。
+
+原始报告保存在测试机的 `~/Downloads/voiceflow.gputrace`，其 capture、metadata 和 index 三个文件均与原始双任务捕获逐字节一致。上述百分比由 Xcode 界面读出，保存在 [counters_ui](evidence/gpu-replay.json)。命令行导出的 `no_signal` 和探针自报的 `hardware_accelerator_verified: false` 保留原值，它们只描述各自可读的计数器。实际硬件归因依据另一次 GPU Debugger 回放。
 
 ## 复现
 
@@ -65,3 +78,5 @@ cmp ane-replay.json "$e/ane-evidence.json"
 ```
 
 要分析新录制的 Metal System Trace，选 Performance Limiters 并启用 os_signpost，用 `voiceflow_metal --trace` 生成四个阶段。从同一份轨迹的同一轮导出 `metal-gpu-counter-intervals`、`OSSignpostIntervals`、`metal-gpu-intervals`，依次交给[分析脚本](../../../apps/voiceflow_trace_export.py)的 `--counters`、`--signposts`、`--activity`。仓库只保留选定的实验数据与统计，不分发整机轨迹。
+
+已有完整语音运行目录时，执行 `python3 apps/voiceflow_report.py 运行目录 --hardware-evidence docs/1215/hardware/evidence`，可在路演页同时显示这两组独立硬件实验。省略该参数时只报告当次运行的观测。

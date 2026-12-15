@@ -1,0 +1,40 @@
+{
+  "source": "Xcode 27.3 GPUDebugger GPUCounterGraph.plist",
+  "group": "Performance Limiters",
+  "order": [
+    "Occupancy Manager Target",
+    "Instruction Throughput Limiter",
+    "Instruction Throughput Utilization",
+    "ALU Limiter",
+    "ALU Utilization",
+    "F32 Limiter",
+    "F32 Utilization",
+    "F16 Limiter",
+    "F16 Utilization",
+    "Integer and Complex Limiter",
+    "Integer and Complex Utilization",
+    "Integer and Conditional Limiter",
+    "Integer and Conditional Utilization",
+    "MXU Limiter",
+    "MXU Utilization",
+    "GPU Peak Bandwidth",
+    "GPU Peak Read Bandwidth",
+    "GPU Peak Write Bandwidth",
+    "Texture Read Limiter",
+    "Texture Read Utilization"
+  ],
+  "metrics": [
+    {
+      "position": 14,
+      "key": "MXU Limiter",
+      "display": "Neural Accelerator Limiter",
+      "description": "Measures the time during which general matrix multiplication work is attempted to execute as a percentage of peak Neural Accelerator performance"
+    },
+    {
+      "position": 15,
+      "key": "MXU Utilization",
+      "display": "Neural Accelerator Utilization",
+      "description": "Measures the time during which general matrix multiplication work is executed as a percentage of peak Neural Accelerator performance"
+    }
+  ]
+}

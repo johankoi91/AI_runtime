@@ -6,6 +6,8 @@
 
 > **当前交付重点**　[VoiceRuntime 核心设计与验收](runtime/README.md) · [五轨试听与时间轴](voiceflow/replay.html) · [原型验收](voiceflow/README.md) · [M5 Pro 硬件实测](hardware/README.md)。核心独立于 SDK，真实 Agora 频道不列入验收。下文保留最初的实施方案和排期。赛前工作按实际开发日期披露。
 
+> **实机验证结果**　M5 Pro 上，1024 阶矩阵乘法的 GPU Neural Accelerator 利用率从普通 Shader 的 0.00% 到 TensorOps 的 92.72%。Hush 编码器单层卷积在允许使用独立 ANE 时观测到 124 个硬件预测事件，自动配置另有 24 个，仅 CPU 与空闲时均为 0。两项为独立实验。实时主链维持已验收的 CPU 和 Metal 路径。[查看计数器与验证边界](hardware/README.md)
+
 > **给评委的第一句话**
 > 声流把分帧、跨帧记忆、计算调度和过载恢复做成一套可复用的框架，让开发者接入语音模型后，既能听到用户实际收到的声音，也能查清哪一帧迟到了、为什么迟到。
 

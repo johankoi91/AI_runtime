@@ -125,7 +125,26 @@ def inspect_audio(data, tracks, summary):
                     f'{max(r["max_error"] for r in runs.values()):.3g}，门槛 5×10⁻⁵。')]
 
 
-def diagnostic(directory, summary):
+def hardware_observations(directory):
+    """Independent captures, never inferred from the audio run or the current device."""
+    gpu = json.loads((directory/"gpu-replay.json").read_text())
+    trace = json.loads((directory/"ane-evidence.json").read_text())["xctrace"]
+    rows = {r["label"]: r["neural_accelerator_utilization_pct"] for r in gpu["counters_ui"]["rows"]}
+    shader, mpp = rows["VoiceFlow.Shader (2)"], rows["VoiceFlow.TensorOps (2)"]
+    require(gpu["device"] == "Apple M5 Pro" and 0 <= shader <= 100 and 0 <= mpp <= 100,
+            "invalid GPU replay")
+    require(trace["depth"] == 1 and trace["metadata_pid_matches"] and trace["metadata_timing_matches"]
+            and not trace["warnings"] and not trace["unassigned_predictions"], "invalid ANE capture")
+    counts = trace["by_configuration"]
+    return [
+        dict(name="GPU Neural Accelerator", state="独立回放",
+             detail=f'Xcode 逐编码器采样，1024 阶矩阵乘法的利用率为 TensorOps {mpp:.2f}%，普通 Shader {shader:.2f}%。仅代表该次回放。'),
+        dict(name="独立 ANE", state="硬件事件",
+             detail=f'真实 Hush 单层卷积权重，32 步合成输入。允许 ANE、自动、仅 CPU、空闲分别观测到 '
+                    f'{counts["cpuAndNeuralEngine"]}、{counts["all"]}、{counts["cpuOnly"]}、{counts["idle"]} 个硬件预测事件。')]
+
+
+def diagnostic(directory, summary, evidence=None):
     probe = json.loads((directory/"metal.json").read_text())
     require(probe["device"] == "Apple M5 Pro", "wrong probe device")
     hw = []
@@ -143,8 +162,10 @@ def diagnostic(directory, summary):
         text = "1024 阶方阵，空闲、小工作集、大工作集下的耗时（μs）为 " + " / ".join(
             str(stats.get(c,"—")) for c in ("idle","small","large")) + "。"
         if path == "tensorops":
-            text += "已核对数值。未以硬件计数器确认 GPU 内部 Neural Accelerator 命中。"
+            text += "已核对数值。此耗时测试未采集专用单元计数器。"
         hw.append(dict(name=label,state="已测" if len(stats)==3 else "缺数据",detail=text))
+    if evidence:
+        hw.extend(hardware_observations(evidence))
     paired = probe.get("policy_trials", [])
     require(len(paired) == 30 and all(r[m]["correct"] for r in paired for m in ("shape_only","context")),
             "pressure policy experiment incomplete")
@@ -158,7 +179,7 @@ def diagnostic(directory, summary):
     counters = json.loads((directory/"counters.json").read_text())
     exported = [c for group in counters["counter_sets"] for c in group.get("counters", [])]
     summary["counter_names"] = exported
-    hw.append(dict(name="Metal 公开计数器", state="归因待核实",
+    hw.append(dict(name="Metal 公开计数器", state="接口枚举",
                    detail="本机返回 " + (", ".join(exported) or "空列表") +
                           "。GPU 时间戳无法区分普通着色器与神经网络加速单元。"))
     core_ok = True
@@ -185,7 +206,7 @@ def diagnostic(directory, summary):
                        detail=f'允许 ANE 时超差 {candidate.get("violations","—")} 项，耗时中位数 {candidate.get("p50_us","—")} μs。计算量升至 36 倍，仅供验证。'))
         hw.append(dict(name=f"Core ML · {steps} 步 Hush 卷积",state="数值通过" if doc["passed"] else "禁止接入",
             detail=f'CPU / 允许 ANE 的中位耗时（μs）为 {cpu.get("p50_us","—")} / {neural.get("p50_us","—")}。'
-                   f'计划偏好 {pref}，未确认实际执行单元。允许 ANE 时超差 {neural.get("violations","—")} 项。'))
+                   f'计划偏好 {pref}，本次数值测试未采集硬件事件。允许 ANE 时超差 {neural.get("violations","—")} 项。'))
     hw.append(dict(name="压力测量边界",state="独立探针",
                    detail="使用 FP16 输入、FP32 输出，Accelerate 预先扩展输入。GPU 两种实现都用共享缓冲区。每种压力取两轮中位数的均值。工作集变化无法单独证明 DRAM 带宽因果。"))
     metal_ok = probe["status"] == "ok" and probe["tensorops_compiled"] and probe["shader_compiled"]
@@ -200,6 +221,7 @@ def diagnostic(directory, summary):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--hardware-evidence", type=Path, help="include independent M5 Pro GPU and ANE captures")
     args = parser.parse_args()
     root = args.directory
     data = json.loads((root/"runs.json").read_text())
@@ -209,7 +231,7 @@ def main():
     tests = json.loads((root/"tests.json").read_text())
     tests += inspect_audio(data,tracks,summary)
     tests.append(json.loads((root/"recovery.json").read_text()))
-    data["hardware"], checks = diagnostic(root,summary)
+    data["hardware"], checks = diagnostic(root,summary,args.hardware_evidence)
     rtc = json.loads((root/"rtc-summary.json").read_text())
     bridge = json.loads((root/"rtc-tests.json").read_text())
     cases = json.loads((root/"quality.json").read_text())["cases"]
