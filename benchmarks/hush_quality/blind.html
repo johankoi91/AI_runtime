@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:; base-uri 'none'; form-action 'none'">
+<title>主讲保真盲听 · 声流</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:720px;margin:5vh auto;padding:20px;background:#0a1420;color:#f4f8fc;font:16px/1.6 -apple-system,sans-serif}
+h1{margin:8px 0;font-size:clamp(22px,5vw,32px)}
+section{border-radius:16px;padding:22px;background:#112337;border:1px solid #31455d;margin:22px 0}
+p,details{color:#b3c9de}
+button{cursor:pointer;background:#1f415e;border:1px solid #577c9e;color:inherit;font:inherit;font-weight:550;padding:12px 16px;border-radius:9px;min-height:50px;flex:1}
+button:hover,button:focus-visible{border-color:#7ff1cf}
+button[aria-pressed=true]{color:#081c1a;background:#7ff1cf}
+button:disabled{cursor:default;opacity:.42}
+strong,#count,a{color:#7ff1cf}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+audio{display:block;width:100%;margin-top:20px}
+progress{width:100%;height:10px;accent-color:#7ff1cf}
+details{font-size:14px;margin:20px 0}
+summary{cursor:pointer}
+</style>
+<header><strong>声流 Runtime　/　听感评估</strong><h1>哪一段更接近主讲人的原声？</h1>
+<p>建议佩戴耳机，先听主讲参照，再听 A 和 B。关注主讲人是否清楚、自然、没有缺字。每段 4 秒，可重复播放。三段全部播放完才能作答。</p></header>
+<main id="test">
+<div id="count" aria-live="polite"></div>
+<progress id="progress" max="18" value="0"></progress>
+<section>
+<div class="row" id="tracks"><button data-position="0">主讲参照</button><button data-position="1">A</button><button data-position="2">B</button></div>
+<audio controls id="player" preload="metadata" controlslist="nodownload"></audio>
+<p id="status" role="status"></p>
+<div class="row" id="votes"><button disabled value="1">A 更好</button><button disabled value="2">B 更好</button><button disabled value="0">难以区分</button></div>
+</section>
+<p>页面不会录音或联网。随机排列题目和版本，完整作答后可下载答案及版本对应表。刷新页面会清空本次作答。</p>
+</main>
+<section id="finished" hidden><h2>本轮已完成</h2><p id="result"></p><button id="download">下载本轮 JSON</button></section>
+<details><summary>素材与使用说明</summary>
+<p>录音来自 <a href="https://www.openslr.org/12/">LibriSpeech SLR12</a>，通过 <a href="https://github.com/librosa/data">librosa/data</a> 提供，采用 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。使用片段经重采样、混合、语音增强或主讲保护，再截取并对齐均方根电平，仅供本地听评。</p>
+<p>5703-47212-0000 · The Ashiel Mystery · Marion Bryce · Garth Comira<br>
+3436-172162-0000 · The Age of Chivalry · Thomas Bulfinch · Anders Lankford<br>
+198-209-0000 · Northanger Abbey · Jane Austen · Heather Barnett</p>
+</details>
+<script type="application/json" id="trials">__TRIALS__</script>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const data=JSON.parse(byId('trials').textContent);
+const audio=byId('player'),tracks=[...byId('tracks').children],votes=[...byId('votes').children];
+const tasks=[],answers=[];
+for(const [idx] of data.records.entries()){
+ for(const other of ['mix','hush']){
+  const pair=['guard',other];
+  if(Math.random()<.5)pair.reverse();
+  tasks.push({idx,other,order:['clean',...pair]});
+ }
+}
+for(let i=tasks.length-1;i>0;i--){
+ const j=Math.floor(Math.random()*(i+1));[tasks[i],tasks[j]]=[tasks[j],tasks[i]];
+}
+let current=-1,heard=new Set();
+function update(){
+ const all=heard.size===3;
+ byId('status').textContent=all?'可以作答，也可以重听。':'已听完 '+heard.size+' / 3 段';
+ votes.forEach(b=>b.disabled=!all);
+ tracks.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===current)));
+}
+function next(){
+ audio.pause();audio.removeAttribute('src');audio.load();current=-1;heard.clear();
+ const i=answers.length;
+ byId('count').textContent='第 '+(i+1)+' 题 / '+tasks.length+' 题';
+ byId('progress').value=i;
+ update();
+}
+tracks.forEach((button,i)=>button.onclick=async()=>{
+ const task=tasks[answers.length];current=i;
+ audio.src=data.records[task.idx].clips[task.order[i]];update();
+ try{await audio.play()}catch(error){if(error.name!=='AbortError')byId('status').textContent='播放失败，请重试。'}
+});
+audio.onended=()=>{
+ if(current<0)return;
+ // A seek straight to the end must not unlock the answer controls.
+ const r=audio.played;
+ if(r.length===1&&r.start(0)<.1&&r.end(0)>=3.9)heard.add(current);
+ update();
+};
+votes.forEach(b=>b.onclick=()=>{
+ if(heard.size!==3)return;
+ const task=tasks[answers.length],{clips,...meta}=data.records[task.idx];
+ const winner=+b.value?task.order[+b.value]:'tie';
+ answers.push({...meta,position:answers.length+1,A:task.order[1],B:task.order[2],choice:b.textContent,winner,other:task.other});
+ if(answers.length<tasks.length){next();return}
+ audio.pause();heard.clear();byId('test').hidden=true;byId('finished').hidden=false;
+ byId('result').textContent=['mix','hush'].map(k=>{
+  const rows=answers.filter(a=>a.other===k),n=v=>rows.filter(a=>a.winner===v).length;
+  return (k==='mix'?'与混合原声对听':'与未保护的模型输出对听')+'时，保护版胜 '+n('guard')+' 次，平 '+n('tie')+' 次，负 '+n(k)+' 次。';
+ }).join(' ');
+});
+byId('download').onclick=()=>{
+ if(answers.length!==tasks.length)return;
+ const blob=new Blob([JSON.stringify({evidence_sha256:data.source,answers},null,2)],{type:'application/json'});
+ const link=document.createElement('a');link.download='hush-listening.json';link.href=URL.createObjectURL(blob);
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+};
+next();
+</script>
+</html>

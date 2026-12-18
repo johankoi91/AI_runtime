@@ -1,16 +1,24 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "runtime/hush_model.h"
+#include "runtime/hush_df_metal.h"
 #include "runtime/onnx_executor.h"
 #include "runtime/audio.h"
 #include "runtime/hush_frontend.h"
 
 namespace runtime {
+
+class HushPlan;
+class PlannedCPU;
+class HushDFMetal;
+namespace voiceflow { class Hush; struct ComparisonGraph; }
 
 struct StateBinding {
   std::string input_name;
@@ -28,7 +36,41 @@ class HushStreamSession {
       const HushModel& model,
       const Backend& backend,
       std::vector<StateBinding> encoder_state = {});
+#ifdef __APPLE__
+  // The checkpoint and backend must outlive the session.
+  HushStreamSession(const HushPlan& prepared, const PlannedCPU& cpu);
+#endif
   ~HushStreamSession();
+
+  // A compatible audio session can resume its plan after generic execution
+  // or tracing. Only switch at a completed invocation boundary.
+  bool uses_static_plan() const;
+
+  // Consume 1..32 complete, contiguous hops whose outputs have expired.
+  // The optional fast path prunes only stateless outputs and fully computes
+  // the last hop to restore overlap-add for subsequent normal processing.
+  void advance_expired(const std::vector<AudioFrame>& frames, MemoryPool& pool, bool fast = false);
+
+  // Switch between completed calls. The selected backend must remain alive until
+  // replaced or the session is destroyed. Audio calls retain their legacy backend
+  // argument for compatibility. Only this method changes where operators run.
+  void set_backend(const Backend& backend);
+#ifdef __APPLE__
+  // Explicit synchronized multi-session execution, one hop per stream.
+  // Storage belongs to the caller. Empty or duplicate lanes are rejected.
+  struct Lane {
+    HushStreamSession* session;
+    const AudioFrame* input;
+    MemoryPool* pool;
+  };
+  enum class BatchPolicy { Automatic, Metal, MetalAllGRU };
+  // A false result means CPU completed this batch. Keep each lane's pool
+  // alive through the call, then reset it before the following hop.
+  static bool process_synchronized(std::span<const Lane> lanes,
+                                   HushDFMetal& device, std::vector<AudioFrame>& output,
+                                   BatchPolicy policy=BatchPolicy::Automatic,
+                                   HushGPUPlan plan=HushGPUPlan::Shader);
+#endif
 
   std::unordered_map<std::string, Tensor> process_encoder(
       const std::unordered_map<std::string, Tensor>& inputs,
@@ -76,9 +118,22 @@ class HushStreamSession {
   void validate_frame(const AudioFrame& frame) const;
 
  private:
+  friend class voiceflow::Hush;
+  friend struct voiceflow::ComparisonGraph;
+#ifdef __APPLE__
+  AudioFrame synthesize_planned(const Tensor&);
+  AudioFrame render_planned(const HushFeatures&, const Tensor&, const Tensor&, MemoryPool&);
+  void advance_history(const AudioFrame& frame);
+  std::unique_ptr<HushPlan> plan_;
+  std::unique_ptr<HushPlan> parked_plan_;
+  bool generic_prepared_ = true;
+  bool plan_attempted_ = false;
+  void enter_plan();
+  void leave_plan();
+  std::vector<AudioFrame> run_planned(const std::vector<AudioFrame>& frames, MemoryPool& pool);
+#endif
   HushFeatures process_features(const AudioFrame& frame);
   const HushModel& model_;
-  const Backend* backend_;
   OnnxExecutor executor_;
   std::vector<StateBinding> encoder_state_bindings_;
   std::unordered_map<std::string, Tensor> state_;

@@ -1,0 +1,20 @@
+{
+  "5703-47212-0000": {
+    "source": "https://raw.githubusercontent.com/librosa/data/main/audio/5703-47212-0000.ogg",
+    "sha256": "a284612b46af0535f7e1873758c4387bb8369f6dbbe192ffdec1f171108f98dd",
+    "wav_sha256": "cfe6b2d51ab7692ce2c453145c2bd91ba95d8c69d00eff94dc051e68e31a7008",
+    "seconds": 14.84
+  },
+  "3436-172162-0000": {
+    "source": "https://raw.githubusercontent.com/librosa/data/main/audio/3436-172162-0000.ogg",
+    "sha256": "780e482b52f2c8a500356babf60178ce005449cc171a8537eb3ef2961eb3e855",
+    "wav_sha256": "08cc07f37ff7bc4e0594e3753241b1f78f37604996c0d36071ff460d7e7c934a",
+    "seconds": 16.7449375
+  },
+  "198-209-0000": {
+    "source": "https://raw.githubusercontent.com/librosa/data/main/audio/198-209-0000.ogg",
+    "sha256": "0473ba9613befa1026db5e254546f105aeffba8366b5468fc5e8d474d844ca1d",
+    "wav_sha256": "7275d7a1805f0c631e30d29d2513f00a520be9ef8f184563c01d4ba5eb784220",
+    "seconds": 13.9100625
+  }
+}

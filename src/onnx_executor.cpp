@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include "runtime/kernels.h"
+#include "runtime/hush_gru.h"
 
 namespace runtime {
 
@@ -269,20 +270,21 @@ Tensor slice_tensor(
 
 Tensor run_gru_step(const OnnxNode& node,
                    const std::unordered_map<std::string, Tensor>& tensors, MemoryPool& pool,
-                   const Tensor* retained_hidden) {
+                   const Tensor* retained_hidden, const Backend& backend, bool& dispatched) {
   if (node.inputs.size() < 3) throw std::runtime_error("GRU requires X,W,R");
   const Tensor& sequence = lookup(tensors, node.inputs[0]);
   const Tensor& input_weights = lookup(tensors, node.inputs[1]);
   const Tensor& hidden_weights = lookup(tensors, node.inputs[2]);
-  const std::size_t hidden_size_hint = lookup(tensors, node.inputs[2]).shape()[1] / 3;
+  if (hidden_weights.rank() != 3 || sequence.rank() != 3 || !sequence.shape()[0])
+    throw std::runtime_error("GRU requires rank-three recurrent weights and a nonempty sequence");
+  const std::size_t hidden_size_hint = hidden_weights.shape()[1] / 3;
   Tensor default_bias = Tensor::zeros({1, 6 * hidden_size_hint});
   Tensor default_hidden = Tensor::zeros({1, 1, hidden_size_hint});
   const Tensor& biases = node.inputs.size() > 3 && !node.inputs[3].empty()
       ? lookup(tensors, node.inputs[3]) : default_bias;
   const Tensor& initial_hidden = retained_hidden != nullptr ? *retained_hidden
       : node.inputs.size() > 5 && !node.inputs[5].empty() ? lookup(tensors, node.inputs[5]) : default_hidden;
-  if (sequence.rank() != 3 || sequence.shape()[1] != 1 ||
-      input_weights.rank() != 3 || hidden_weights.rank() != 3 || biases.rank() != 2 ||
+  if (sequence.shape()[1] != 1 || input_weights.rank() != 3 || biases.rank() != 2 ||
       initial_hidden.rank() != 3 || input_weights.shape()[0] != 1 || hidden_weights.shape()[0] != 1 ||
       biases.shape()[0] != 1 || initial_hidden.shape()[0] != 1 || initial_hidden.shape()[1] != 1) {
     throw std::runtime_error("GRU unsupported shapes sequence=" + sequence.debug_string() +
@@ -299,7 +301,6 @@ Tensor run_gru_step(const OnnxNode& node,
   }
   const std::size_t time_steps = sequence.shape()[0];
   Tensor output = pool.allocate_tensor({time_steps, 1, hidden_size});
-  std::vector<float> hidden(initial_hidden.data<float>(), initial_hidden.data<float>() + hidden_size);
   const float* input_data = sequence.data<float>();
   const float* input_data_weights = input_weights.data<float>();
   const float* hidden_data_weights = hidden_weights.data<float>();
@@ -308,6 +309,23 @@ Tensor run_gru_step(const OnnxNode& node,
   for (const auto& attribute : node.attributes) {
     if (attribute.name == "linear_before_reset") linear_before_reset = attribute.integer != 0;
   }
+  if (linear_before_reset && input_size == 256 && hidden_size == 256) {
+    if (const auto* kernel = dynamic_cast<const GruKernel*>(&backend);
+        kernel && kernel->supports(node.name)) {
+      dispatched = true;
+      // Keep the recurrent state in the same layout across backend switches.
+      // Each computed row directly supplies the next step's hidden input.
+      const float* previous = initial_hidden.data<float>();
+      for (std::size_t time = 0; time < time_steps; ++time) {
+        float* row = output.data<float>() + time * hidden_size;
+        kernel->step(node.name, input_data + time * input_size, previous, input_data_weights,
+                     hidden_data_weights, bias_data, row);
+        previous = row;
+      }
+      return cpu::reshape(output, {time_steps, 1, 1, hidden_size});
+    }
+  }
+  std::vector<float> hidden(initial_hidden.data<float>(), initial_hidden.data<float>() + hidden_size);
   for (std::size_t time = 0; time < time_steps; ++time) {
     std::vector<float> reset_state(hidden_size, 0.0f);
     if (!linear_before_reset) {
@@ -418,23 +436,23 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
       }
       if (node.op_type == "Add") {
         dispatched = lhs.shape() == rhs.shape();
-        output = lhs.shape() == rhs.shape() ? backend_.add(lhs, rhs, pool) : broadcast_add(lhs, rhs, pool);
+        output = lhs.shape() == rhs.shape() ? backend_->add(lhs, rhs, pool) : broadcast_add(lhs, rhs, pool);
       }
       else if (node.op_type == "Mul") {
         dispatched = lhs.shape() == rhs.shape();
-        output = lhs.shape() == rhs.shape() ? backend_.mul(lhs, rhs, pool) : broadcast_mul(lhs, rhs, pool);
+        output = lhs.shape() == rhs.shape() ? backend_->mul(lhs, rhs, pool) : broadcast_mul(lhs, rhs, pool);
       }
       else if (lhs.rank() == 3) output = batched_matmul(lhs, rhs, pool);
       else {
         dispatched = true;
-        output = backend_.matmul(lhs, rhs, pool);
+        output = backend_->matmul(lhs, rhs, pool);
       }
     } else if (node.op_type == "Relu" || node.op_type == "Sigmoid" || node.op_type == "Tanh") {
       if (node.inputs.size() != 1) throw std::runtime_error("activation node requires one input");
       const Tensor& input = lookup(tensors, node.inputs[0]);
       dispatched = true;
-      output = node.op_type == "Relu" ? backend_.relu(input, pool)
-          : node.op_type == "Sigmoid" ? backend_.sigmoid(input, pool) : backend_.tanh(input, pool);
+      output = node.op_type == "Relu" ? backend_->relu(input, pool)
+          : node.op_type == "Sigmoid" ? backend_->sigmoid(input, pool) : backend_->tanh(input, pool);
     } else if (node.op_type == "Conv") {
       if (node.inputs.size() < 2 || node.inputs.size() > 3) throw std::runtime_error("Conv input count unsupported");
       Tensor input = contiguous_copy(lookup(tensors, node.inputs[0]), pool);
@@ -459,7 +477,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
       if (pads[0] != pads[2] || pads[1] != pads[3]) throw std::runtime_error("asymmetric Conv padding is unsupported");
       try {
         dispatched = true;
-        output = backend_.conv2d(input, weights, bias, static_cast<std::size_t>(strides[0]),
+        output = backend_->conv2d(input, weights, bias, static_cast<std::size_t>(strides[0]),
                                  static_cast<std::size_t>(strides[1]), static_cast<std::size_t>(pads[0]),
                                  static_cast<std::size_t>(pads[1]), static_cast<std::size_t>(groups[0]), pool);
       } catch (const std::exception& error) {
@@ -498,7 +516,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
             std::to_string(pads[2]) + "," + std::to_string(pads[3]) + " group=" +
             std::to_string(groups[0]));
       }
-      output = backend_.conv_transpose2d(
+      output = backend_->conv_transpose2d(
           input, weights, bias, static_cast<std::size_t>(strides[0]),
           static_cast<std::size_t>(strides[1]), static_cast<std::size_t>(pads[0]),
           static_cast<std::size_t>(pads[1]), static_cast<std::size_t>(groups[0]), pool,
@@ -513,7 +531,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
         const auto hidden = stream_state->recurrent.find(node.name);
         if (hidden != stream_state->recurrent.end()) retained_hidden = &hidden->second;
       }
-      output = run_gru_step(node, tensors, pool, retained_hidden);
+      output = run_gru_step(node, tensors, pool, retained_hidden, *backend_, dispatched);
       if (stream_state != nullptr) {
         const std::size_t hidden_size = output.shape()[3];
         Tensor retained = Tensor::empty({1, 1, hidden_size});
@@ -749,7 +767,8 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
                   << " lhs=" << lhs.debug_string() << " rhs=" << rhs.debug_string() << "\n";
       }
       if (equation == "ij,jk->ik") {
-        output = backend_.matmul(lhs, rhs, pool);
+        dispatched = true;
+        output = backend_->matmul(lhs, rhs, pool);
       } else if (equation == "btgi,gih->btgh") {
         if (lhs.rank() != 4 || rhs.rank() != 3 || lhs.shape()[2] != rhs.shape()[0] ||
             lhs.shape()[3] != rhs.shape()[1]) throw std::runtime_error("Einsum btgi,gih->btgh shape mismatch");
@@ -777,7 +796,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
           throw std::runtime_error("Einsum i,ij->j shape mismatch");
         }
         Tensor lhs_matrix = cpu::reshape(lhs, {1, lhs.shape()[0]});
-        output = backend_.matmul(lhs_matrix, rhs, pool);
+        output = backend_->matmul(lhs_matrix, rhs, pool);
         output = cpu::reshape(output, {rhs.shape()[1]});
       } else {
         throw std::runtime_error("unsupported Einsum equation: " + equation);
@@ -792,7 +811,7 @@ std::unordered_map<std::string, Tensor> OnnxExecutor::run(
         if (dimension > 0) shape += ",";
         shape += std::to_string(output.shape()[dimension]);
       }
-      shape += "] device=" + std::string(dispatched ? backend_.name() : "cpu");
+      shape += "] device=" + std::string(dispatched ? backend_->name() : "cpu");
       trace.output(output.nbytes(), shape);
     }
     if (node.outputs.size() == 2 && node.op_type == "GRU") {

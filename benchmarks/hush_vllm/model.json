@@ -1,0 +1,153 @@
+{
+  "onnx": "1.19.1",
+  "onnxruntime": "1.23.2",
+  "provider": "CPUExecutionProvider",
+  "source_sha256": {
+    "enc.onnx": "84fdbf13ad7a57f0ecdc1f6d4e844a5dd05c5efa252a83e6187e3065c0a64514",
+    "erb_dec.onnx": "ded33053533dd3e8b218927976436bfbd30865f174e5378c87aa125c4ec7feb0",
+    "df_dec.onnx": "83829ea0386c85b79bc4ca5ba27d8aa39b199a21bc882b6705e6fbce674d6141"
+  },
+  "bundle_sha256": "45632ccaa82b71bb743d6caa7c78e983fe2f2790a3af7f6ec48e6ed7ba085df6",
+  "input_sha256": "df4fd63168e32cc77ec0f1f784e9803cfb303cf2867344f91cb69d9605fb35fc",
+  "model_sha256": {
+    "hush-step.onnx": "f728fb3ac6c71247c9f13e5351aa6adef0ca33eec27cd7daa26e64a9e65ceed0",
+    "hush-stateless.onnx": "fcf9b51bc6e978af58923975554d8a4cec2cc883c66462ff4141b533c4421cde"
+  },
+  "dtype": "float32",
+  "inputs": {
+    "feat_erb": [
+      1,
+      1,
+      1,
+      32
+    ],
+    "feat_spec": [
+      1,
+      2,
+      1,
+      64
+    ],
+    "state_erb_pad": [
+      1,
+      1,
+      2,
+      32
+    ],
+    "state_spec_pad": [
+      1,
+      2,
+      2,
+      64
+    ],
+    "state_enc_gru": [
+      1,
+      1,
+      256
+    ],
+    "state_erb_gru": [
+      1,
+      1,
+      256
+    ],
+    "state_df_gru0": [
+      1,
+      1,
+      256
+    ],
+    "state_df_gru1": [
+      1,
+      1,
+      256
+    ],
+    "state_df_gru2": [
+      1,
+      1,
+      256
+    ]
+  },
+  "outputs": {
+    "m": [
+      1,
+      1,
+      1,
+      32
+    ],
+    "coefs": [
+      1,
+      1,
+      64,
+      10
+    ],
+    "next_erb_pad": [
+      1,
+      1,
+      2,
+      32
+    ],
+    "next_spec_pad": [
+      1,
+      2,
+      2,
+      64
+    ],
+    "next_enc_gru": [
+      1,
+      1,
+      256
+    ],
+    "next_erb_gru": [
+      1,
+      1,
+      256
+    ],
+    "next_df_gru0": [
+      1,
+      1,
+      256
+    ],
+    "next_df_gru1": [
+      1,
+      1,
+      256
+    ],
+    "next_df_gru2": [
+      1,
+      1,
+      256
+    ]
+  },
+  "initial_state": "zeros",
+  "states": {
+    "state_erb_pad": "next_erb_pad",
+    "state_spec_pad": "next_spec_pad",
+    "state_enc_gru": "next_enc_gru",
+    "state_erb_gru": "next_erb_gru",
+    "state_df_gru0": "next_df_gru0",
+    "state_df_gru1": "next_df_gru1",
+    "state_df_gru2": "next_df_gru2"
+  },
+  "stateless": "first hop only",
+  "validation": {
+    "frames": 1037,
+    "samples": 165905,
+    "max_abs": {
+      "m": 5.066394805908203e-07,
+      "coefs": 7.748603820800781e-07
+    },
+    "state_max_abs": {
+      "erb_pad": 0.0,
+      "spec_pad": 0.0,
+      "enc_gru": 0.0,
+      "erb_gru": 2.2202730178833008e-06,
+      "df_gru0": 2.6673078536987305e-06,
+      "df_gru1": 2.682209014892578e-06,
+      "df_gru2": 1.0207295417785645e-06
+    },
+    "pcm_max_abs": 1.192109983505496e-07,
+    "stateless_first_step_max_abs": 0.0,
+    "instrumented_reference_max_abs": 0.0,
+    "graph_limit": 0.0002,
+    "pcm_limit": 5e-05,
+    "passed": true
+  }
+}

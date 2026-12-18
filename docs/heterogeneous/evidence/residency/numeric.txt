@@ -1,0 +1,9 @@
+level=1 tensor=1 gpu_rows=5498 cpu_rows=271 samples=923040 windows=0 gru=3.41237e-06 mask=2.68221e-07 coefs=5.96046e-07 encoded=0 projected=2.6226e-06 pcm=1.19209e-07
+level=2 tensor=1 gpu_rows=5498 cpu_rows=271 samples=923040 windows=0 gru=3.41237e-06 mask=2.68221e-07 coefs=5.96046e-07 encoded=0 projected=2.6226e-06 pcm=1.19209e-07
+level=3 tensor=1 gpu_rows=5498 cpu_rows=271 samples=923040 windows=0 gru=3.41237e-06 mask=2.68221e-07 coefs=5.96046e-07 encoded=0 projected=2.6226e-06 pcm=1.19209e-07
+level=4 exports=3 max_spectrum_error=0
+level=4 tensor=1 gpu_rows=5498 cpu_rows=271 samples=923040 windows=0 gru=3.41237e-06 mask=2.68221e-07 coefs=5.96046e-07 encoded=0 projected=2.6226e-06 pcm=1.19209e-07
+level=1 gpu_failures=1 takeovers=1 recoveries=1 resident_batches=36 pcm_vs_cpu=5.96046e-08
+level=2 gpu_failures=1 takeovers=1 recoveries=1 resident_batches=36 pcm_vs_cpu=5.96046e-08
+level=3 gpu_failures=1 takeovers=1 recoveries=1 resident_batches=36 pcm_vs_cpu=5.96046e-08
+level=4 gpu_failures=1 takeovers=1 recoveries=1 resident_batches=36 pcm_vs_cpu=5.96046e-08

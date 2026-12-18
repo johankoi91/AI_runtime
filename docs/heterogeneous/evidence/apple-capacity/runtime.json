@@ -1,0 +1,35 @@
+{
+  "versions": {
+    "onnxruntime": "v1.32.0",
+    "vllm": "v0.35.0",
+    "vllm-metal": "v0.35.0"
+  },
+  "onnxruntime_wheel": "https://files.pythonhosted.org/packages/b7/5d/50be370b540a6cb9ea173503f5418e8315dfe5757400ad7720542d348b94/onnxruntime-1.32.0-cp311-cp311-macosx_14_0_arm64.whl",
+  "warmup_profile": {
+    "CPUExecutionProvider": 470,
+    "CoreMLExecutionProvider": 40
+  },
+  "hashes": {
+    "../residency/src/hush_runtime.cpp": "405e7925452010e3030f0143f3fef832d53ea6ee754b6df1de8423fd032f2209",
+    "../residency/src/hush_plan.cpp": "9a5dc0117ed00337157085451f58c8626817ae4492324dd08bdffd12eb389c5c",
+    "../residency/src/hush_df_metal.mm": "e79cc62683e2077596672e16fa23553c7c6ba5a16973ecad248e8081d67921e1",
+    "../residency/src/hush_resident_metal.h": "609e4ae74dc72348ae8082cafa89652f0ad5d615055505072c7270c297e8cf69",
+    "../residency/src/hush_conv_metal.h": "4d04093259d3f950f2c7eb32548b567c4484fc7a299741f7de8b61eba2dc5144",
+    "../residency/src/hush_gpu_planner.h": "b107ea0870621a4bc6dc84c1ba0d29bdba8fa12bc8d533fc5f7e9ee0d097f00a",
+    "chunks.whl": "366b9e53d07812cc5c92822cecf7563b76a8a0f32ba3bb8dd232a206ac3bcb6c",
+    "cap": "94f50cc6977314d2afc838a0be4efb1dd20adac8d8e14778d6797e5413e18a6c",
+    "cap-ext": "246c7b88881d7318f22420f2eb0a8f0a683c0bdd1b39118f8b3d5fe01873779a",
+    "libapple.dylib": "9210f46c30b49a1ba53a29db247cb83c28ff2d2d021a33c702d3583a209446b5",
+    "graph/hush-step.onnx": "f728fb3ac6c71247c9f13e5351aa6adef0ca33eec27cd7daa26e64a9e65ceed0",
+    "graph/hush-batched.onnx": "41e4ada00b14f6ac05a495b6cdfed21890bfcf58ed48c0a40141dc08d0e29eb8",
+    "../runtime/build-app/models/hush-real-model.tar.gz": "45632ccaa82b71bb743d6caa7c78e983fe2f2790a3af7f6ec48e6ed7ba085df6",
+    "../residency/apps/resources/hush-demo-target.wav": "df4fd63168e32cc77ec0f1f784e9803cfb303cf2867344f91cb69d9605fb35fc",
+    "../residency/apps/resources/hush-demo-background.wav": "38ab1cd38ad2ef245dc54d359ebdd25dfd35090136b1ba31da52a8489fbdd298",
+    "sdk/onnxruntime_error_code.h": "5ce3b054e798eced8d14f5b86e98692fd33470463f96194ce0700a2d53dd8721",
+    "sdk/onnxruntime_float16.h": "88b242845d25981633a0bbd1c148e273cf8bfb016ea3f57c4af41a06530f72b0",
+    "sdk/onnxruntime_cxx_inline.h": "58f9c4ca7a329fc398743fde87bfa16d3f768f0de6c30fca5532c2787a9dbeb0",
+    "sdk/onnxruntime_cxx_api.h": "ff6d027e767d8249942c075789aedbb0a2bbeef826cb87064a276c5abf4fa265",
+    "sdk/onnxruntime_ep_c_api.h": "7ca769301114baeb8cb7e0aed901b44a0b3726079fd908daada68fb47bd33bb2",
+    "sdk/onnxruntime_c_api.h": "4a8df643e1667147db6a9de16570aac452cc17fb2423984530c964363d6ff5f8"
+  }
+}

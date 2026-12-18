@@ -1,0 +1,42 @@
+{
+  "device": "Apple M5 Pro",
+  "os": "27.3",
+  "python": "3.12.12",
+  "packages": {
+    "vllm": {
+      "version": "0.35.0+cpu",
+      "release": "https://github.com/vllm-project/vllm/releases/download/v0.35.0/vllm-0.35.0%2Bcpu-cp38-abi3-macosx_11_0_arm64.whl",
+      "digest": "sha256:31e7b8ca7809374be4040c48911f433a8e8a1a27909e7f96231585a0388653c7",
+      "python_files": 3746,
+      "hush_mentions": [],
+      "platforms": {}
+    },
+    "vllm-metal": {
+      "version": "0.35.0",
+      "release": "https://github.com/vllm-project/vllm-metal/releases/download/v0.35.0/vllm_metal-0.35.0-cp312-cp312-macosx_15_0_arm64.whl",
+      "digest": "sha256:71ae9c25f49e533e223bd4e1a7abababe79c968ec80389b7acd899ea66e352dc",
+      "python_files": 226,
+      "hush_mentions": [],
+      "platforms": {
+        "metal": "vllm_metal:register"
+      }
+    }
+  },
+  "hush_inference": false,
+  "custom_model": false,
+  "registry_sha256": "cbe7bccf7d1841c6e870fb15a06e604073878052b99dfb1dfa31b35644d34369",
+  "registry_source_hush": false,
+  "mlx_probe": {
+    "device": "Apple M5 Pro",
+    "metal": true,
+    "python": "3.12.12",
+    "mlx": "0.32.5",
+    "matmul_sum": 512.0,
+    "separate_environment": false
+  },
+  "plugin_imported": true,
+  "registration": "vllm_metal.platform.MetalPlatform",
+  "current_platform": "MetalPlatform",
+  "registered_architectures": 436,
+  "registered_hush": []
+}

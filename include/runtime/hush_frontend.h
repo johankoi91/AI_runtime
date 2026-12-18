@@ -21,6 +21,7 @@ class HushFrontend {
   explicit HushFrontend(const HushConfig& config);
 
   HushFeatures process(const AudioFrame& frame);
+  HushFeatures process_planned(const AudioFrame& frame, bool vector_dft, bool fast=false);
   HushFeatures process(
       const AudioFrame& frame,
       const Backend& backend,

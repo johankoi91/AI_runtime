@@ -1,0 +1,672 @@
+{
+  "device": "Apple M5 Pro",
+  "os": "27.3",
+  "deadline_ms": 30,
+  "hop_ms": 10,
+  "duration_s": 30,
+  "coreml_partitions": {
+    "CPUExecutionProvider": 94,
+    "CoreMLExecutionProvider": 8
+  },
+  "sha256": {
+    "voice.jsonl": "8d0c2ca2d2c57cb7e5ebff1ef9794bef4d89a596d9ae42628f8572fd025a71f9",
+    "coreml.jsonl": "e07efd4234c06b5470577d6ee4c7bd92bcc532fc43c9d087413a35c1735dc9cc"
+  },
+  "results": {
+    "voice": [
+      {
+        "streams": 1,
+        "frames": 3000,
+        "enhanced": 3000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 17.61146667,
+        "ready_p99_ms": 15.875084,
+        "ready_p999_ms": 16.027375,
+        "max_ready_ms": 16.222917,
+        "max_stream_p99_ms": 15.875084,
+        "max_batch": 1,
+        "wall_ms": 30022.03292,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 8,
+        "frames": 24000,
+        "enhanced": 24000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 10.82379583,
+        "ready_p99_ms": 12.594417,
+        "ready_p999_ms": 12.645625,
+        "max_ready_ms": 12.733042,
+        "max_stream_p99_ms": 12.61125,
+        "max_batch": 2,
+        "wall_ms": 30029.17021,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 32,
+        "frames": 96000,
+        "enhanced": 95698,
+        "fallback": 302,
+        "missing": 0,
+        "late_by_third": [
+          136,
+          166,
+          0
+        ],
+        "cpu_ms_per_audio_s": 5.321379167,
+        "ready_p99_ms": 11.590166,
+        "ready_p999_ms": 47.043791,
+        "max_ready_ms": 58.043083,
+        "max_stream_p99_ms": 11.609125,
+        "max_batch": 32,
+        "wall_ms": 30029.7985,
+        "longest_gap": 6,
+        "enhanced_pct": 99.68541666666667
+      },
+      {
+        "streams": 32,
+        "frames": 96000,
+        "enhanced": 96000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 5.19381875,
+        "ready_p99_ms": 11.551708,
+        "ready_p999_ms": 11.587833,
+        "max_ready_ms": 12.687083,
+        "max_stream_p99_ms": 11.561458,
+        "max_batch": 32,
+        "wall_ms": 30029.80488,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 64,
+        "frames": 192000,
+        "enhanced": 192000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 1.48355625,
+        "ready_p99_ms": 11.132917,
+        "ready_p999_ms": 11.240292,
+        "max_ready_ms": 11.538042,
+        "max_stream_p99_ms": 11.138458,
+        "max_batch": 25,
+        "wall_ms": 30029.90046,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 96,
+        "frames": 288000,
+        "enhanced": 288000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 1.180739583,
+        "ready_p99_ms": 11.15825,
+        "ready_p999_ms": 11.344042,
+        "max_ready_ms": 11.999875,
+        "max_stream_p99_ms": 11.161459,
+        "max_batch": 71,
+        "wall_ms": 30029.93192,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 128,
+        "frames": 384000,
+        "enhanced": 384000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 1.071416927,
+        "ready_p99_ms": 11.123208,
+        "ready_p999_ms": 11.283833,
+        "max_ready_ms": 12.85675,
+        "max_stream_p99_ms": 11.126667,
+        "max_batch": 98,
+        "wall_ms": 30029.95638,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 192,
+        "frames": 576000,
+        "enhanced": 576000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.8512100694,
+        "ready_p99_ms": 11.123792,
+        "ready_p999_ms": 11.334209,
+        "max_ready_ms": 13.856375,
+        "max_stream_p99_ms": 11.13225,
+        "max_batch": 128,
+        "wall_ms": 30029.97012,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 256,
+        "frames": 768000,
+        "enhanced": 768000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.7788157552,
+        "ready_p99_ms": 11.131417,
+        "ready_p999_ms": 11.422208,
+        "max_ready_ms": 14.435833,
+        "max_stream_p99_ms": 11.135521,
+        "max_batch": 128,
+        "wall_ms": 30029.97871,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 320,
+        "frames": 960000,
+        "enhanced": 960000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.758073125,
+        "ready_p99_ms": 11.156959,
+        "ready_p999_ms": 11.626459,
+        "max_ready_ms": 20.378959,
+        "max_stream_p99_ms": 11.162125,
+        "max_batch": 128,
+        "wall_ms": 30029.98942,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 384,
+        "frames": 1152000,
+        "enhanced": 1152000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.7533436632,
+        "ready_p99_ms": 11.163,
+        "ready_p999_ms": 11.740917,
+        "max_ready_ms": 13.775083,
+        "max_stream_p99_ms": 11.168417,
+        "max_batch": 128,
+        "wall_ms": 30029.99383,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 448,
+        "frames": 1344000,
+        "enhanced": 1344000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.7296053571,
+        "ready_p99_ms": 11.180369,
+        "ready_p999_ms": 12.891149,
+        "max_ready_ms": 21.886095,
+        "max_stream_p99_ms": 11.186506,
+        "max_batch": 128,
+        "wall_ms": 30029.99725,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 512,
+        "frames": 1536000,
+        "enhanced": 1536000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.7243709635,
+        "ready_p99_ms": 11.196907,
+        "ready_p999_ms": 13.682022,
+        "max_ready_ms": 20.662209,
+        "max_stream_p99_ms": 11.202605,
+        "max_batch": 128,
+        "wall_ms": 30030.00321,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 512,
+        "frames": 1536000,
+        "enhanced": 1536000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.7323423828,
+        "ready_p99_ms": 11.19848,
+        "ready_p999_ms": 17.254553,
+        "max_ready_ms": 24.517063,
+        "max_stream_p99_ms": 11.205438,
+        "max_batch": 128,
+        "wall_ms": 30029.99904,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 576,
+        "frames": 1728000,
+        "enhanced": 1728000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.7160804398,
+        "ready_p99_ms": 11.209431,
+        "ready_p999_ms": 20.434597,
+        "max_ready_ms": 26.439681,
+        "max_stream_p99_ms": 11.2155,
+        "max_batch": 128,
+        "wall_ms": 30030.00092,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 576,
+        "frames": 1728000,
+        "enhanced": 1728000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.7008653935,
+        "ready_p99_ms": 11.208584,
+        "ready_p999_ms": 17.815626,
+        "max_ready_ms": 22.638528,
+        "max_stream_p99_ms": 11.21307,
+        "max_batch": 128,
+        "wall_ms": 30030.00258,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 608,
+        "frames": 1824000,
+        "enhanced": 1824000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 0.6927427632,
+        "ready_p99_ms": 11.222644,
+        "ready_p999_ms": 16.874099,
+        "max_ready_ms": 19.767769,
+        "max_stream_p99_ms": 11.233282,
+        "max_batch": 128,
+        "wall_ms": 30030.00421,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 640,
+        "frames": 1920000,
+        "enhanced": 160,
+        "fallback": 1919840,
+        "missing": 0,
+        "late_by_third": [
+          639840,
+          640000,
+          640000
+        ],
+        "cpu_ms_per_audio_s": 6.577524635,
+        "ready_p99_ms": 84497.47387,
+        "ready_p999_ms": 85287.47537,
+        "max_ready_ms": 85372.01867,
+        "max_stream_p99_ms": 84497.47387,
+        "max_batch": 128,
+        "wall_ms": 115372.0075,
+        "longest_gap": 3000,
+        "enhanced_pct": 0.008333333333333333
+      },
+      {
+        "streams": 768,
+        "frames": 2304000,
+        "enhanced": 400,
+        "fallback": 2303600,
+        "missing": 0,
+        "late_by_third": [
+          767600,
+          768000,
+          768000
+        ],
+        "cpu_ms_per_audio_s": 6.751799957,
+        "ready_p99_ms": 110154.8603,
+        "ready_p999_ms": 111171.6958,
+        "max_ready_ms": 111281.2087,
+        "max_stream_p99_ms": 110154.8603,
+        "max_batch": 128,
+        "wall_ms": 141281.2024,
+        "longest_gap": 3000,
+        "enhanced_pct": 0.017361111111111112
+      }
+    ],
+    "coreml": [
+      {
+        "streams": 1,
+        "frames": 3000,
+        "enhanced": 3000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 244.9885333,
+        "ready_p99_ms": 17.784791,
+        "ready_p999_ms": 27.758833,
+        "max_ready_ms": 28.85875,
+        "max_stream_p99_ms": 17.784791,
+        "max_batch": 1,
+        "wall_ms": 30023.98442,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 8,
+        "frames": 24000,
+        "enhanced": 24000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 106.2878417,
+        "ready_p99_ms": 13.716875,
+        "ready_p999_ms": 14.9415,
+        "max_ready_ms": 22.934125,
+        "max_stream_p99_ms": 13.74225,
+        "max_batch": 8,
+        "wall_ms": 30029.18283,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 32,
+        "frames": 96000,
+        "enhanced": 96000,
+        "fallback": 0,
+        "missing": 0,
+        "late_by_third": [
+          0,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 32.30757188,
+        "ready_p99_ms": 13.136042,
+        "ready_p999_ms": 17.505542,
+        "max_ready_ms": 27.649542,
+        "max_stream_p99_ms": 13.17575,
+        "max_batch": 32,
+        "wall_ms": 30029.79679,
+        "longest_gap": 0,
+        "enhanced_pct": 100.0
+      },
+      {
+        "streams": 64,
+        "frames": 192000,
+        "enhanced": 191958,
+        "fallback": 42,
+        "missing": 0,
+        "late_by_third": [
+          42,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 16.83360208,
+        "ready_p99_ms": 13.619166,
+        "ready_p999_ms": 20.499375,
+        "max_ready_ms": 35.151166,
+        "max_stream_p99_ms": 13.634083,
+        "max_batch": 64,
+        "wall_ms": 30029.90238,
+        "longest_gap": 2,
+        "enhanced_pct": 99.978125
+      },
+      {
+        "streams": 96,
+        "frames": 288000,
+        "enhanced": 287821,
+        "fallback": 179,
+        "missing": 0,
+        "late_by_third": [
+          179,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 11.23927708,
+        "ready_p99_ms": 14.188292,
+        "ready_p999_ms": 24.977542,
+        "max_ready_ms": 39.785958,
+        "max_stream_p99_ms": 14.240625,
+        "max_batch": 96,
+        "wall_ms": 30029.93896,
+        "longest_gap": 3,
+        "enhanced_pct": 99.93784722222222
+      },
+      {
+        "streams": 128,
+        "frames": 384000,
+        "enhanced": 383394,
+        "fallback": 606,
+        "missing": 0,
+        "late_by_third": [
+          440,
+          166,
+          0
+        ],
+        "cpu_ms_per_audio_s": 8.442420833,
+        "ready_p99_ms": 14.943333,
+        "ready_p999_ms": 33.73925,
+        "max_ready_ms": 44.46375,
+        "max_stream_p99_ms": 15.00575,
+        "max_batch": 128,
+        "wall_ms": 30029.95292,
+        "longest_gap": 5,
+        "enhanced_pct": 99.8421875
+      },
+      {
+        "streams": 192,
+        "frames": 576000,
+        "enhanced": 574644,
+        "fallback": 1356,
+        "missing": 0,
+        "late_by_third": [
+          1356,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 5.629714931,
+        "ready_p99_ms": 16.232668,
+        "ready_p999_ms": 43.009,
+        "max_ready_ms": 49.588709,
+        "max_stream_p99_ms": 16.358668,
+        "max_batch": 128,
+        "wall_ms": 30029.96925,
+        "longest_gap": 8,
+        "enhanced_pct": 99.76458333333333
+      },
+      {
+        "streams": 256,
+        "frames": 768000,
+        "enhanced": 764176,
+        "fallback": 3824,
+        "missing": 0,
+        "late_by_third": [
+          3824,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 4.239173698,
+        "ready_p99_ms": 19.946646,
+        "ready_p999_ms": 53.484063,
+        "max_ready_ms": 57.653708,
+        "max_stream_p99_ms": 20.01925,
+        "max_batch": 128,
+        "wall_ms": 30029.98054,
+        "longest_gap": 16,
+        "enhanced_pct": 99.50208333333333
+      },
+      {
+        "streams": 320,
+        "frames": 960000,
+        "enhanced": 942815,
+        "fallback": 17185,
+        "missing": 0,
+        "late_by_third": [
+          17185,
+          0,
+          0
+        ],
+        "cpu_ms_per_audio_s": 3.446599167,
+        "ready_p99_ms": 46.728334,
+        "ready_p999_ms": 61.724417,
+        "max_ready_ms": 63.866792,
+        "max_stream_p99_ms": 47.85325,
+        "max_batch": 128,
+        "wall_ms": 30029.98563,
+        "longest_gap": 55,
+        "enhanced_pct": 98.20989583333333
+      },
+      {
+        "streams": 384,
+        "frames": 1152000,
+        "enhanced": 0,
+        "fallback": 1152000,
+        "missing": 0,
+        "late_by_third": [
+          384000,
+          384000,
+          384000
+        ],
+        "cpu_ms_per_audio_s": 3.231841319,
+        "ready_p99_ms": 3629.978917,
+        "ready_p999_ms": 3668.17975,
+        "max_ready_ms": 3673.706334,
+        "max_stream_p99_ms": 3631.405126,
+        "max_batch": 128,
+        "wall_ms": 33670.41433,
+        "longest_gap": 3000,
+        "enhanced_pct": 0.0
+      },
+      {
+        "streams": 448,
+        "frames": 1344000,
+        "enhanced": 0,
+        "fallback": 1344000,
+        "missing": 0,
+        "late_by_third": [
+          448000,
+          448000,
+          448000
+        ],
+        "cpu_ms_per_audio_s": 3.245142188,
+        "ready_p99_ms": 9398.636613,
+        "ready_p999_ms": 9490.556965,
+        "max_ready_ms": 9503.102572,
+        "max_stream_p99_ms": 9400.030113,
+        "max_batch": 128,
+        "wall_ms": 39501.70167,
+        "longest_gap": 3000,
+        "enhanced_pct": 0.0
+      },
+      {
+        "streams": 512,
+        "frames": 1536000,
+        "enhanced": 0,
+        "fallback": 1536000,
+        "missing": 0,
+        "late_by_third": [
+          512000,
+          512000,
+          512000
+        ],
+        "cpu_ms_per_audio_s": 3.271439583,
+        "ready_p99_ms": 15478.3437,
+        "ready_p999_ms": 15625.88012,
+        "max_ready_ms": 15642.70762,
+        "max_stream_p99_ms": 15478.89546,
+        "max_batch": 128,
+        "wall_ms": 45640.25025,
+        "longest_gap": 3000,
+        "enhanced_pct": 0.0
+      }
+    ]
+  }
+}

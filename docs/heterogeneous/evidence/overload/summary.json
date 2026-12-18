@@ -1,0 +1,68 @@
+{
+  "capacity": {
+    "640": {
+      "enhanced_pct": 99.78244791666667,
+      "fallback": 4177,
+      "last_20_s_late": 0,
+      "p99_ms": 11.2365,
+      "cpu_ms_per_audio_s": 0.7078292188
+    },
+    "768": {
+      "enhanced_pct": 100.0,
+      "fallback": 0,
+      "last_20_s_late": 0,
+      "p99_ms": 11.255147,
+      "cpu_ms_per_audio_s": 0.6958231337
+    },
+    "896": {
+      "enhanced_pct": 99.59888392857142,
+      "fallback": 10782,
+      "last_20_s_late": 0,
+      "p99_ms": 11.312911,
+      "cpu_ms_per_audio_s": 0.6461073289
+    },
+    "1024": {
+      "enhanced_pct": 99.4951171875,
+      "fallback": 15510,
+      "last_20_s_late": 0,
+      "p99_ms": 11.344797,
+      "cpu_ms_per_audio_s": 0.6567202799
+    }
+  },
+  "recovery-old": {
+    "times_ms": [
+      1519.995875,
+      1689.999417,
+      1499.994917
+    ],
+    "median_ms": 1519.995875,
+    "total_fallback": 87477,
+    "after_fallback": 58831,
+    "peak_queues": [
+      45,
+      46,
+      45
+    ],
+    "cpu_ms_per_audio_s": 1.263789388
+  },
+  "recovery-new": {
+    "times_ms": [
+      59.995459,
+      59.989708,
+      59.994709
+    ],
+    "median_ms": 59.994709,
+    "total_fallback": 29361,
+    "after_fallback": 842,
+    "peak_queues": [
+      10,
+      10,
+      10
+    ],
+    "cpu_ms_per_audio_s": 0.831609375
+  },
+  "spikes_ms": [
+    0,
+    169.985375
+  ]
+}

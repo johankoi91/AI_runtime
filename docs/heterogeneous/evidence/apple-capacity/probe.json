@@ -1,0 +1,2112 @@
+{
+  "device": "Apple M5 Pro",
+  "os": "27.3",
+  "onnxruntime": "1.32.0",
+  "available": [
+    "CoreMLExecutionProvider",
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "graphs": {
+    "hush-step.onnx": "f728fb3ac6c71247c9f13e5351aa6adef0ca33eec27cd7daa26e64a9e65ceed0",
+    "hush-batched.onnx": "41e4ada00b14f6ac05a495b6cdfed21890bfcf58ed48c0a40141dc08d0e29eb8"
+  },
+  "records": [
+    {
+      "id": "hush-step-CPUExecutionProvider",
+      "graph": "hush-step.onnx",
+      "requested": "CPUExecutionProvider",
+      "format": null,
+      "units": null,
+      "options": {},
+      "providers": [
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1
+        ],
+        "kernel_events": {
+          "CPUExecutionProvider": 84
+        },
+        "executed_nodes": {
+          "CPUExecutionProvider": 84
+        },
+        "operators": {
+          "CPUExecutionProvider": {
+            "Concat": 2,
+            "FusedConv": 15,
+            "Conv": 6,
+            "Transpose": 10,
+            "Reshape": 17,
+            "Einsum": 7,
+            "Relu": 6,
+            "Add": 6,
+            "GRU": 5,
+            "Squeeze": 5,
+            "ConvTranspose": 2,
+            "Tanh": 1,
+            "Slice": 2
+          }
+        },
+        "trace": "hush-step-CPUExecutionProvider.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0,
+            "coefs": 0.0,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            153.333,
+            146.542,
+            148.041,
+            147.084,
+            143.084,
+            145.25,
+            144.542,
+            144.083,
+            150.292,
+            144.5,
+            150.5,
+            142.833
+          ],
+          "cpu_us": [
+            155.0,
+            148.0,
+            149.0,
+            147.0,
+            144.0,
+            146.0,
+            144.0,
+            144.0,
+            152.0,
+            146.0,
+            151.0,
+            143.0
+          ],
+          "median_wall_us": 145.89600000000002,
+          "median_cpu_us": 146.5
+        },
+        {
+          "width": 8,
+          "calls_per_step": 8,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0,
+            "coefs": 0.0,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            1118.291,
+            1103.458,
+            1205.875,
+            1140.583,
+            1119.917,
+            1114.541,
+            1118.792,
+            1117.375,
+            1112.25,
+            1117.375,
+            1152.208,
+            1139.625
+          ],
+          "cpu_us": [
+            1119.0,
+            1104.0,
+            1198.0,
+            1141.0,
+            1121.0,
+            1115.0,
+            1119.0,
+            1119.0,
+            1114.0,
+            1118.0,
+            1143.0,
+            1141.0
+          ],
+          "median_wall_us": 1118.5414999999998,
+          "median_cpu_us": 1119.0
+        },
+        {
+          "width": 32,
+          "calls_per_step": 32,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0,
+            "coefs": 0.0,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            4524.916,
+            4480.125,
+            4525.708,
+            4474.541,
+            4528.208,
+            4469.291,
+            4493.417,
+            4466.292,
+            4475.833,
+            4488.042,
+            4469.416,
+            4464.125
+          ],
+          "cpu_us": [
+            4515.0,
+            4480.0,
+            4517.0,
+            4475.0,
+            4521.0,
+            4470.0,
+            4484.0,
+            4466.0,
+            4477.0,
+            4480.0,
+            4470.0,
+            4455.0
+          ],
+          "median_wall_us": 4477.978999999999,
+          "median_cpu_us": 4478.5
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-batched-CPUExecutionProvider",
+      "graph": "hush-batched.onnx",
+      "requested": "CPUExecutionProvider",
+      "format": null,
+      "units": null,
+      "options": {},
+      "providers": [
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1,
+          8,
+          32
+        ],
+        "kernel_events": {
+          "CPUExecutionProvider": 699
+        },
+        "executed_nodes": {
+          "CPUExecutionProvider": 233
+        },
+        "operators": {
+          "CPUExecutionProvider": {
+            "Split": 2,
+            "Reshape": 8,
+            "Concat": 3,
+            "Slice": 32,
+            "Flatten": 7,
+            "Conv": 6,
+            "Squeeze": 7,
+            "FusedConv": 15,
+            "Transpose": 6,
+            "Gemm": 10,
+            "Shape": 10,
+            "Gather": 10,
+            "Add": 36,
+            "Div": 10,
+            "FusedMatMul": 2,
+            "Relu": 6,
+            "MatMul": 5,
+            "Sigmoid": 10,
+            "Sub": 5,
+            "Mul": 35,
+            "Tanh": 6,
+            "ConvTranspose": 2
+          }
+        },
+        "trace": "hush-batched-CPUExecutionProvider.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0,
+            "coefs": 0.0,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            131.584,
+            129.0,
+            133.792,
+            129.75,
+            128.084,
+            129.709,
+            128.833,
+            129.542,
+            128.708,
+            136.25,
+            129.834,
+            129.083
+          ],
+          "cpu_us": [
+            132.0,
+            130.0,
+            134.0,
+            130.0,
+            129.0,
+            131.0,
+            130.0,
+            130.0,
+            129.0,
+            136.0,
+            130.0,
+            129.0
+          ],
+          "median_wall_us": 129.6255,
+          "median_cpu_us": 130.0
+        },
+        {
+          "width": 8,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0,
+            "coefs": 0.0,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            251.917,
+            278.291,
+            260.125,
+            258.208,
+            259.709,
+            278.417,
+            262.917,
+            266.667,
+            263.334,
+            257.583,
+            264.667,
+            258.292
+          ],
+          "cpu_us": [
+            252.0,
+            279.0,
+            261.0,
+            258.0,
+            261.0,
+            279.0,
+            264.0,
+            267.0,
+            263.0,
+            258.0,
+            266.0,
+            258.0
+          ],
+          "median_wall_us": 261.52099999999996,
+          "median_cpu_us": 262.0
+        },
+        {
+          "width": 32,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0,
+            "coefs": 0.0,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            609.083,
+            593.833,
+            589.209,
+            592.625,
+            591.083,
+            596.875,
+            583.125,
+            593.458,
+            580.083,
+            578.709,
+            582.25,
+            574.667
+          ],
+          "cpu_us": [
+            610.0,
+            595.0,
+            592.0,
+            593.0,
+            591.0,
+            598.0,
+            584.0,
+            595.0,
+            581.0,
+            580.0,
+            582.0,
+            575.0
+          ],
+          "median_wall_us": 590.146,
+          "median_cpu_us": 591.5
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-step-CoreMLExecutionProvider-MLProgram-CPUAndGPU",
+      "graph": "hush-step.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "MLProgram",
+      "units": "CPUAndGPU",
+      "options": {
+        "ModelFormat": "MLProgram",
+        "MLComputeUnits": "CPUAndGPU",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1
+        ],
+        "kernel_events": {
+          "CoreMLExecutionProvider": 8,
+          "CPUExecutionProvider": 21
+        },
+        "executed_nodes": {
+          "CoreMLExecutionProvider": 8,
+          "CPUExecutionProvider": 21
+        },
+        "operators": {
+          "CoreMLExecutionProvider": {
+            "8954078844334039325_CoreML_8954078844334039325_0": 1,
+            "8954078844334039325_CoreML_8954078844334039325_1": 1,
+            "8954078844334039325_CoreML_8954078844334039325_2": 1,
+            "8954078844334039325_CoreML_8954078844334039325_3": 1,
+            "8954078844334039325_CoreML_8954078844334039325_4": 1,
+            "8954078844334039325_CoreML_8954078844334039325_5": 1,
+            "8954078844334039325_CoreML_8954078844334039325_6": 1,
+            "8954078844334039325_CoreML_8954078844334039325_7": 1
+          },
+          "CPUExecutionProvider": {
+            "Einsum": 7,
+            "GRU": 5,
+            "Squeeze": 3,
+            "Reshape": 2,
+            "Transpose": 2,
+            "ConvTranspose": 2
+          }
+        },
+        "trace": "hush-step-CoreMLExecutionProvider-MLProgram-CPUAndGPU.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.1920928955078125e-07,
+            "coefs": 1.4901161193847656e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            427.417,
+            446.334,
+            426.375,
+            419.791,
+            423.375,
+            417.709,
+            428.375,
+            413.208,
+            418.667,
+            423.875,
+            413.083,
+            422.5
+          ],
+          "cpu_us": [
+            584.0,
+            626.0,
+            562.0,
+            537.0,
+            538.0,
+            540.0,
+            572.0,
+            534.0,
+            629.0,
+            536.0,
+            547.0,
+            598.0
+          ],
+          "median_wall_us": 422.9375,
+          "median_cpu_us": 554.5
+        },
+        {
+          "width": 8,
+          "calls_per_step": 8,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.7881393432617188e-07,
+            "coefs": 1.1920928955078125e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            3461.917,
+            3478.291,
+            3448.709,
+            3452.375,
+            3620.084,
+            3443.167,
+            3408.708,
+            3397.0,
+            3453.042,
+            3416.916,
+            3456.0,
+            3413.958
+          ],
+          "cpu_us": [
+            4566.0,
+            4456.0,
+            4359.0,
+            4335.0,
+            4489.0,
+            4333.0,
+            4282.0,
+            4266.0,
+            4326.0,
+            4305.0,
+            4310.0,
+            4286.0
+          ],
+          "median_wall_us": 3450.542,
+          "median_cpu_us": 4329.5
+        },
+        {
+          "width": 32,
+          "calls_per_step": 32,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.7881393432617188e-07,
+            "coefs": 1.4901161193847656e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            13399.5,
+            13489.541,
+            13860.084,
+            13327.833,
+            13365.75,
+            13572.0,
+            13659.917,
+            13454.792,
+            13190.0,
+            13496.542,
+            13467.334,
+            13208.625
+          ],
+          "cpu_us": [
+            16897.0,
+            17024.0,
+            17304.0,
+            16842.0,
+            16913.0,
+            17157.0,
+            17184.0,
+            16980.0,
+            16716.0,
+            17023.0,
+            17020.0,
+            16704.0
+          ],
+          "median_wall_us": 13461.063,
+          "median_cpu_us": 17000.0
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-batched-CoreMLExecutionProvider-MLProgram-CPUAndGPU",
+      "graph": "hush-batched.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "MLProgram",
+      "units": "CPUAndGPU",
+      "options": {
+        "ModelFormat": "MLProgram",
+        "MLComputeUnits": "CPUAndGPU",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "status": "failed",
+      "phase": "profile_run",
+      "error": "Error in execution: Non-zero status code returned while running 5384850192457626416_CoreML_5384850192457626416_3 node. Name:'CoreMLExecutionProvider_5384850192457626416_CoreML_5384850192457626416_3_3' Status Message: Error executing model: Error in dynamically resizing for sequence length (error: -7)."
+    },
+    {
+      "id": "hush-step-CoreMLExecutionProvider-MLProgram-ALL",
+      "graph": "hush-step.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "MLProgram",
+      "units": "ALL",
+      "options": {
+        "ModelFormat": "MLProgram",
+        "MLComputeUnits": "ALL",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1
+        ],
+        "kernel_events": {
+          "CoreMLExecutionProvider": 8,
+          "CPUExecutionProvider": 21
+        },
+        "executed_nodes": {
+          "CoreMLExecutionProvider": 8,
+          "CPUExecutionProvider": 21
+        },
+        "operators": {
+          "CoreMLExecutionProvider": {
+            "8954078844334039325_CoreML_8954078844334039325_0": 1,
+            "8954078844334039325_CoreML_8954078844334039325_1": 1,
+            "8954078844334039325_CoreML_8954078844334039325_2": 1,
+            "8954078844334039325_CoreML_8954078844334039325_3": 1,
+            "8954078844334039325_CoreML_8954078844334039325_4": 1,
+            "8954078844334039325_CoreML_8954078844334039325_5": 1,
+            "8954078844334039325_CoreML_8954078844334039325_6": 1,
+            "8954078844334039325_CoreML_8954078844334039325_7": 1
+          },
+          "CPUExecutionProvider": {
+            "Einsum": 7,
+            "GRU": 5,
+            "Squeeze": 3,
+            "Reshape": 2,
+            "Transpose": 2,
+            "ConvTranspose": 2
+          }
+        },
+        "trace": "hush-step-CoreMLExecutionProvider-MLProgram-ALL.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.1920928955078125e-07,
+            "coefs": 1.4901161193847656e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            473.833,
+            465.958,
+            468.917,
+            472.875,
+            458.666,
+            461.666,
+            470.583,
+            455.125,
+            475.5,
+            470.084,
+            475.791,
+            457.875
+          ],
+          "cpu_us": [
+            597.0,
+            621.0,
+            608.0,
+            598.0,
+            594.0,
+            591.0,
+            639.0,
+            586.0,
+            605.0,
+            607.0,
+            610.0,
+            629.0
+          ],
+          "median_wall_us": 469.5005,
+          "median_cpu_us": 606.0
+        },
+        {
+          "width": 8,
+          "calls_per_step": 8,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.7881393432617188e-07,
+            "coefs": 1.1920928955078125e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            3703.125,
+            3560.792,
+            3545.541,
+            3614.458,
+            3532.25,
+            3572.75,
+            3607.458,
+            3582.0,
+            3580.916,
+            3707.042,
+            3603.25,
+            3636.292
+          ],
+          "cpu_us": [
+            4706.0,
+            4489.0,
+            4449.0,
+            4507.0,
+            4417.0,
+            4463.0,
+            4532.0,
+            4499.0,
+            4475.0,
+            4582.0,
+            4478.0,
+            4513.0
+          ],
+          "median_wall_us": 3592.625,
+          "median_cpu_us": 4494.0
+        },
+        {
+          "width": 32,
+          "calls_per_step": 32,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.7881393432617188e-07,
+            "coefs": 1.4901161193847656e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            14228.042,
+            14226.75,
+            14205.166,
+            13878.708,
+            13174.833,
+            13328.792,
+            13423.875,
+            14165.167,
+            14237.292,
+            14298.542,
+            14268.25,
+            14159.042
+          ],
+          "cpu_us": [
+            17790.0,
+            17797.0,
+            17782.0,
+            17462.0,
+            16605.0,
+            16748.0,
+            16871.0,
+            17689.0,
+            17831.0,
+            17852.0,
+            17849.0,
+            17718.0
+          ],
+          "median_wall_us": 14185.1665,
+          "median_cpu_us": 17750.0
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-batched-CoreMLExecutionProvider-MLProgram-ALL",
+      "graph": "hush-batched.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "MLProgram",
+      "units": "ALL",
+      "options": {
+        "ModelFormat": "MLProgram",
+        "MLComputeUnits": "ALL",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "status": "failed",
+      "phase": "profile_run",
+      "error": "Error in execution: Non-zero status code returned while running 5384850192457626416_CoreML_5384850192457626416_3 node. Name:'CoreMLExecutionProvider_5384850192457626416_CoreML_5384850192457626416_3_3' Status Message: Error executing model: Error in dynamically resizing for sequence length (error: -7)."
+    },
+    {
+      "id": "hush-step-CoreMLExecutionProvider-MLProgram-CPUOnly",
+      "graph": "hush-step.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "MLProgram",
+      "units": "CPUOnly",
+      "options": {
+        "ModelFormat": "MLProgram",
+        "MLComputeUnits": "CPUOnly",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1
+        ],
+        "kernel_events": {
+          "CoreMLExecutionProvider": 8,
+          "CPUExecutionProvider": 21
+        },
+        "executed_nodes": {
+          "CoreMLExecutionProvider": 8,
+          "CPUExecutionProvider": 21
+        },
+        "operators": {
+          "CoreMLExecutionProvider": {
+            "8954078844334039325_CoreML_8954078844334039325_0": 1,
+            "8954078844334039325_CoreML_8954078844334039325_1": 1,
+            "8954078844334039325_CoreML_8954078844334039325_2": 1,
+            "8954078844334039325_CoreML_8954078844334039325_3": 1,
+            "8954078844334039325_CoreML_8954078844334039325_4": 1,
+            "8954078844334039325_CoreML_8954078844334039325_5": 1,
+            "8954078844334039325_CoreML_8954078844334039325_6": 1,
+            "8954078844334039325_CoreML_8954078844334039325_7": 1
+          },
+          "CPUExecutionProvider": {
+            "Einsum": 7,
+            "GRU": 5,
+            "Squeeze": 3,
+            "Reshape": 2,
+            "Transpose": 2,
+            "ConvTranspose": 2
+          }
+        },
+        "trace": "hush-step-CoreMLExecutionProvider-MLProgram-CPUOnly.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.1920928955078125e-07,
+            "coefs": 1.4901161193847656e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            463.0,
+            436.792,
+            452.875,
+            440.416,
+            437.458,
+            434.625,
+            459.625,
+            438.0,
+            452.916,
+            427.875,
+            436.375,
+            438.791
+          ],
+          "cpu_us": [
+            586.0,
+            651.0,
+            582.0,
+            588.0,
+            571.0,
+            566.0,
+            640.0,
+            572.0,
+            583.0,
+            558.0,
+            568.0,
+            620.0
+          ],
+          "median_wall_us": 438.39549999999997,
+          "median_cpu_us": 582.5
+        },
+        {
+          "width": 8,
+          "calls_per_step": 8,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.7881393432617188e-07,
+            "coefs": 1.1920928955078125e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            3483.0,
+            3611.333,
+            3437.084,
+            3465.334,
+            3370.875,
+            3374.333,
+            3469.833,
+            3418.417,
+            3399.25,
+            3549.208,
+            3437.625,
+            3381.042
+          ],
+          "cpu_us": [
+            4520.0,
+            4560.0,
+            4333.0,
+            4360.0,
+            4259.0,
+            4286.0,
+            4373.0,
+            4338.0,
+            4298.0,
+            4445.0,
+            4329.0,
+            4272.0
+          ],
+          "median_wall_us": 3437.3545,
+          "median_cpu_us": 4335.5
+        },
+        {
+          "width": 32,
+          "calls_per_step": 32,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 1.7881393432617188e-07,
+            "coefs": 1.4901161193847656e-07,
+            "convolution_history": 0.0,
+            "gru": 0.0
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            13532.125,
+            13508.125,
+            13568.709,
+            13227.084,
+            13007.75,
+            13107.917,
+            13087.167,
+            12877.583,
+            12825.375,
+            12645.042,
+            12859.75,
+            13095.666
+          ],
+          "cpu_us": [
+            17143.0,
+            17104.0,
+            17161.0,
+            16838.0,
+            16662.0,
+            16714.0,
+            16629.0,
+            16398.0,
+            16343.0,
+            16113.0,
+            16330.0,
+            16612.0
+          ],
+          "median_wall_us": 13091.4165,
+          "median_cpu_us": 16645.5
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-batched-CoreMLExecutionProvider-MLProgram-CPUOnly",
+      "graph": "hush-batched.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "MLProgram",
+      "units": "CPUOnly",
+      "options": {
+        "ModelFormat": "MLProgram",
+        "MLComputeUnits": "CPUOnly",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "status": "failed",
+      "phase": "profile_run",
+      "error": "Error in execution: Non-zero status code returned while running 5384850192457626416_CoreML_5384850192457626416_3 node. Name:'CoreMLExecutionProvider_5384850192457626416_CoreML_5384850192457626416_3_3' Status Message: Error executing model: Error in dynamically resizing for sequence length (error: -7)."
+    },
+    {
+      "id": "hush-step-CoreMLExecutionProvider-NeuralNetwork-CPUAndGPU",
+      "graph": "hush-step.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "NeuralNetwork",
+      "units": "CPUAndGPU",
+      "options": {
+        "ModelFormat": "NeuralNetwork",
+        "MLComputeUnits": "CPUAndGPU",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1
+        ],
+        "kernel_events": {
+          "CPUExecutionProvider": 23,
+          "CoreMLExecutionProvider": 8
+        },
+        "executed_nodes": {
+          "CPUExecutionProvider": 23,
+          "CoreMLExecutionProvider": 8
+        },
+        "operators": {
+          "CPUExecutionProvider": {
+            "Concat": 2,
+            "Einsum": 7,
+            "GRU": 5,
+            "Squeeze": 3,
+            "Reshape": 2,
+            "Transpose": 2,
+            "ConvTranspose": 2
+          },
+          "CoreMLExecutionProvider": {
+            "8954078844334039325_CoreML_8954078844334039325_0": 1,
+            "8954078844334039325_CoreML_8954078844334039325_1": 1,
+            "8954078844334039325_CoreML_8954078844334039325_2": 1,
+            "8954078844334039325_CoreML_8954078844334039325_3": 1,
+            "8954078844334039325_CoreML_8954078844334039325_4": 1,
+            "8954078844334039325_CoreML_8954078844334039325_5": 1,
+            "8954078844334039325_CoreML_8954078844334039325_6": 1,
+            "8954078844334039325_CoreML_8954078844334039325_7": 1
+          }
+        },
+        "trace": "hush-step-CoreMLExecutionProvider-NeuralNetwork-CPUAndGPU.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 4.470348358154297e-07,
+            "coefs": 4.172325134277344e-07,
+            "convolution_history": 0.0,
+            "gru": 2.115964889526367e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            612.75,
+            588.916,
+            594.292,
+            592.416,
+            579.458,
+            567.958,
+            569.667,
+            566.917,
+            567.459,
+            576.917,
+            545.333,
+            560.334
+          ],
+          "cpu_us": [
+            706.0,
+            699.0,
+            685.0,
+            677.0,
+            665.0,
+            653.0,
+            671.0,
+            653.0,
+            652.0,
+            665.0,
+            632.0,
+            662.0
+          ],
+          "median_wall_us": 573.292,
+          "median_cpu_us": 665.0
+        },
+        {
+          "width": 8,
+          "calls_per_step": 8,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 3.8743019104003906e-07,
+            "coefs": 3.8743019104003906e-07,
+            "convolution_history": 0.0,
+            "gru": 2.734363079071045e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            4394.916,
+            4368.958,
+            4373.334,
+            4381.958,
+            4395.125,
+            4383.541,
+            4312.833,
+            4347.709,
+            4384.166,
+            4373.417,
+            4380.625,
+            4334.625
+          ],
+          "cpu_us": [
+            5178.0,
+            5120.0,
+            5083.0,
+            5082.0,
+            5066.0,
+            5061.0,
+            5003.0,
+            5026.0,
+            5063.0,
+            5044.0,
+            5061.0,
+            5014.0
+          ],
+          "median_wall_us": 4377.021000000001,
+          "median_cpu_us": 5062.0
+        },
+        {
+          "width": 32,
+          "calls_per_step": 32,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 4.172325134277344e-07,
+            "coefs": 6.556510925292969e-07,
+            "convolution_history": 0.0,
+            "gru": 3.993511199951172e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            17351.334,
+            17420.084,
+            17296.833,
+            16892.625,
+            15988.792,
+            16857.417,
+            17398.5,
+            17420.959,
+            17265.333,
+            17306.958,
+            17238.458,
+            17314.084
+          ],
+          "cpu_us": [
+            20002.0,
+            20242.0,
+            20052.0,
+            19640.0,
+            18690.0,
+            19652.0,
+            20184.0,
+            20164.0,
+            20031.0,
+            20048.0,
+            19989.0,
+            20072.0
+          ],
+          "median_wall_us": 17301.8955,
+          "median_cpu_us": 20039.5
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-batched-CoreMLExecutionProvider-NeuralNetwork-CPUAndGPU",
+      "graph": "hush-batched.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "NeuralNetwork",
+      "units": "CPUAndGPU",
+      "options": {
+        "ModelFormat": "NeuralNetwork",
+        "MLComputeUnits": "CPUAndGPU",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1,
+          8,
+          32
+        ],
+        "kernel_events": {
+          "CPUExecutionProvider": 282,
+          "CoreMLExecutionProvider": 24
+        },
+        "executed_nodes": {
+          "CPUExecutionProvider": 94,
+          "CoreMLExecutionProvider": 8
+        },
+        "operators": {
+          "CPUExecutionProvider": {
+            "Split": 2,
+            "Reshape": 8,
+            "Squeeze": 5,
+            "Concat": 3,
+            "Slice": 32,
+            "Add": 10,
+            "Div": 10,
+            "Mul": 20,
+            "FusedMatMul": 1,
+            "MatMul": 1,
+            "ConvTranspose": 2
+          },
+          "CoreMLExecutionProvider": {
+            "5384850192457626416_CoreML_5384850192457626416_0": 1,
+            "5384850192457626416_CoreML_5384850192457626416_1": 1,
+            "5384850192457626416_CoreML_5384850192457626416_2": 1,
+            "5384850192457626416_CoreML_5384850192457626416_3": 1,
+            "5384850192457626416_CoreML_5384850192457626416_4": 1,
+            "5384850192457626416_CoreML_5384850192457626416_5": 1,
+            "5384850192457626416_CoreML_5384850192457626416_6": 1,
+            "5384850192457626416_CoreML_5384850192457626416_7": 1
+          }
+        },
+        "trace": "hush-batched-CoreMLExecutionProvider-NeuralNetwork-CPUAndGPU.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 2.682209014892578e-07,
+            "coefs": 4.172325134277344e-07,
+            "convolution_history": 0.0,
+            "gru": 3.039836883544922e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            697.291,
+            715.166,
+            707.208,
+            756.416,
+            733.958,
+            717.542,
+            702.833,
+            682.333,
+            678.916,
+            752.291,
+            705.292,
+            683.208
+          ],
+          "cpu_us": [
+            794.0,
+            824.0,
+            805.0,
+            841.0,
+            825.0,
+            810.0,
+            820.0,
+            771.0,
+            765.0,
+            846.0,
+            792.0,
+            786.0
+          ],
+          "median_wall_us": 706.25,
+          "median_cpu_us": 807.5
+        },
+        {
+          "width": 8,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 3.8743019104003906e-07,
+            "coefs": 4.172325134277344e-07,
+            "convolution_history": 0.0,
+            "gru": 2.995133399963379e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            920.458,
+            936.417,
+            914.416,
+            937.042,
+            919.583,
+            927.833,
+            897.625,
+            884.0,
+            871.375,
+            896.458,
+            905.791,
+            934.042
+          ],
+          "cpu_us": [
+            1011.0,
+            1043.0,
+            1009.0,
+            1024.0,
+            1011.0,
+            1017.0,
+            1002.0,
+            974.0,
+            962.0,
+            996.0,
+            1006.0,
+            1052.0
+          ],
+          "median_wall_us": 916.9995,
+          "median_cpu_us": 1010.0
+        },
+        {
+          "width": 32,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 4.470348358154297e-07,
+            "coefs": 6.854534149169922e-07,
+            "convolution_history": 0.0,
+            "gru": 3.6656856536865234e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            1400.375,
+            1379.291,
+            1384.417,
+            1349.458,
+            1375.208,
+            1368.625,
+            1384.167,
+            1402.167,
+            1380.666,
+            1358.542,
+            1373.167,
+            1380.25
+          ],
+          "cpu_us": [
+            1494.0,
+            1493.0,
+            1477.0,
+            1440.0,
+            1464.0,
+            1458.0,
+            1486.0,
+            1492.0,
+            1477.0,
+            1449.0,
+            1465.0,
+            1489.0
+          ],
+          "median_wall_us": 1379.7705,
+          "median_cpu_us": 1477.0
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-step-CoreMLExecutionProvider-NeuralNetwork-ALL",
+      "graph": "hush-step.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "NeuralNetwork",
+      "units": "ALL",
+      "options": {
+        "ModelFormat": "NeuralNetwork",
+        "MLComputeUnits": "ALL",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1
+        ],
+        "kernel_events": {
+          "CPUExecutionProvider": 23,
+          "CoreMLExecutionProvider": 8
+        },
+        "executed_nodes": {
+          "CPUExecutionProvider": 23,
+          "CoreMLExecutionProvider": 8
+        },
+        "operators": {
+          "CPUExecutionProvider": {
+            "Concat": 2,
+            "Einsum": 7,
+            "GRU": 5,
+            "Squeeze": 3,
+            "Reshape": 2,
+            "Transpose": 2,
+            "ConvTranspose": 2
+          },
+          "CoreMLExecutionProvider": {
+            "8954078844334039325_CoreML_8954078844334039325_0": 1,
+            "8954078844334039325_CoreML_8954078844334039325_1": 1,
+            "8954078844334039325_CoreML_8954078844334039325_2": 1,
+            "8954078844334039325_CoreML_8954078844334039325_3": 1,
+            "8954078844334039325_CoreML_8954078844334039325_4": 1,
+            "8954078844334039325_CoreML_8954078844334039325_5": 1,
+            "8954078844334039325_CoreML_8954078844334039325_6": 1,
+            "8954078844334039325_CoreML_8954078844334039325_7": 1
+          }
+        },
+        "trace": "hush-step-CoreMLExecutionProvider-NeuralNetwork-ALL.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0007373690605163574,
+            "coefs": 0.0009088516235351562,
+            "convolution_history": 0.0009756088256835938,
+            "gru": 0.012338608503341675
+          },
+          "accuracy_pass": false,
+          "wall_us": [
+            516.166,
+            515.083,
+            528.542,
+            507.916,
+            522.375,
+            509.5,
+            585.667,
+            542.958,
+            556.417,
+            512.416,
+            532.125,
+            526.916
+          ],
+          "cpu_us": [
+            453.0,
+            471.0,
+            448.0,
+            435.0,
+            455.0,
+            437.0,
+            538.0,
+            483.0,
+            472.0,
+            447.0,
+            442.0,
+            462.0
+          ],
+          "median_wall_us": 524.6455000000001,
+          "median_cpu_us": 454.0
+        },
+        {
+          "width": 8,
+          "calls_per_step": 8,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0010426044464111328,
+            "coefs": 0.0013148486614227295,
+            "convolution_history": 0.0009753704071044922,
+            "gru": 0.009628724306821823
+          },
+          "accuracy_pass": false,
+          "wall_us": [
+            4147.291,
+            3981.291,
+            4017.125,
+            4153.25,
+            4116.0,
+            3992.708,
+            4108.667,
+            4096.625,
+            4104.25,
+            4041.917,
+            4022.416,
+            4069.292
+          ],
+          "cpu_us": [
+            3651.0,
+            3493.0,
+            3470.0,
+            3602.0,
+            3480.0,
+            3489.0,
+            3461.0,
+            3520.0,
+            3462.0,
+            3462.0,
+            3467.0,
+            3447.0
+          ],
+          "median_wall_us": 4082.9584999999997,
+          "median_cpu_us": 3475.0
+        },
+        {
+          "width": 32,
+          "calls_per_step": 32,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 0.0016742199659347534,
+            "coefs": 0.0015369653701782227,
+            "convolution_history": 0.001613616943359375,
+            "gru": 0.018364369869232178
+          },
+          "accuracy_pass": false,
+          "wall_us": [
+            15994.583,
+            16070.458,
+            16111.834,
+            16112.708,
+            16137.084,
+            16159.083,
+            16008.458,
+            16071.5,
+            16065.458,
+            16071.0,
+            16084.333,
+            16034.541
+          ],
+          "cpu_us": [
+            13832.0,
+            13853.0,
+            13878.0,
+            13867.0,
+            13828.0,
+            13920.0,
+            13853.0,
+            13815.0,
+            13873.0,
+            13764.0,
+            13839.0,
+            13847.0
+          ],
+          "median_wall_us": 16071.25,
+          "median_cpu_us": 13850.0
+        }
+      ],
+      "accuracy_pass": false,
+      "status": "accuracy_failed"
+    },
+    {
+      "id": "hush-batched-CoreMLExecutionProvider-NeuralNetwork-ALL",
+      "graph": "hush-batched.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "NeuralNetwork",
+      "units": "ALL",
+      "options": {
+        "ModelFormat": "NeuralNetwork",
+        "MLComputeUnits": "ALL",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1,
+          8,
+          32
+        ],
+        "kernel_events": {
+          "CPUExecutionProvider": 282,
+          "CoreMLExecutionProvider": 24
+        },
+        "executed_nodes": {
+          "CPUExecutionProvider": 94,
+          "CoreMLExecutionProvider": 8
+        },
+        "operators": {
+          "CPUExecutionProvider": {
+            "Split": 2,
+            "Reshape": 8,
+            "Squeeze": 5,
+            "Concat": 3,
+            "Slice": 32,
+            "Add": 10,
+            "Div": 10,
+            "Mul": 20,
+            "FusedMatMul": 1,
+            "MatMul": 1,
+            "ConvTranspose": 2
+          },
+          "CoreMLExecutionProvider": {
+            "5384850192457626416_CoreML_5384850192457626416_0": 1,
+            "5384850192457626416_CoreML_5384850192457626416_1": 1,
+            "5384850192457626416_CoreML_5384850192457626416_2": 1,
+            "5384850192457626416_CoreML_5384850192457626416_3": 1,
+            "5384850192457626416_CoreML_5384850192457626416_4": 1,
+            "5384850192457626416_CoreML_5384850192457626416_5": 1,
+            "5384850192457626416_CoreML_5384850192457626416_6": 1,
+            "5384850192457626416_CoreML_5384850192457626416_7": 1
+          }
+        },
+        "trace": "hush-batched-CoreMLExecutionProvider-NeuralNetwork-ALL.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 2.682209014892578e-07,
+            "coefs": 4.172325134277344e-07,
+            "convolution_history": 0.0,
+            "gru": 3.039836883544922e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            691.5,
+            652.291,
+            643.0,
+            629.125,
+            617.458,
+            637.75,
+            666.916,
+            627.958,
+            636.625,
+            603.333,
+            616.834,
+            599.25
+          ],
+          "cpu_us": [
+            796.0,
+            778.0,
+            749.0,
+            729.0,
+            726.0,
+            744.0,
+            779.0,
+            724.0,
+            724.0,
+            693.0,
+            699.0,
+            709.0
+          ],
+          "median_wall_us": 632.875,
+          "median_cpu_us": 727.5
+        },
+        {
+          "width": 8,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 3.8743019104003906e-07,
+            "coefs": 4.172325134277344e-07,
+            "convolution_history": 0.0,
+            "gru": 2.995133399963379e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            957.25,
+            929.25,
+            921.625,
+            926.125,
+            951.666,
+            933.417,
+            902.709,
+            926.667,
+            907.791,
+            921.542,
+            915.0,
+            910.375
+          ],
+          "cpu_us": [
+            1048.0,
+            1044.0,
+            1015.0,
+            1016.0,
+            1040.0,
+            1022.0,
+            1006.0,
+            1018.0,
+            1000.0,
+            1014.0,
+            1006.0,
+            1020.0
+          ],
+          "median_wall_us": 923.875,
+          "median_cpu_us": 1017.0
+        },
+        {
+          "width": 32,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 4.470348358154297e-07,
+            "coefs": 6.854534149169922e-07,
+            "convolution_history": 0.0,
+            "gru": 3.6656856536865234e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            1370.667,
+            1377.875,
+            1361.125,
+            1382.209,
+            1360.625,
+            1370.291,
+            1401.208,
+            1366.208,
+            1399.625,
+            1387.75,
+            1400.167,
+            1378.583
+          ],
+          "cpu_us": [
+            1467.0,
+            1488.0,
+            1451.0,
+            1473.0,
+            1453.0,
+            1461.0,
+            1510.0,
+            1454.0,
+            1489.0,
+            1474.0,
+            1490.0,
+            1482.0
+          ],
+          "median_wall_us": 1378.229,
+          "median_cpu_us": 1473.5
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-step-CoreMLExecutionProvider-NeuralNetwork-CPUOnly",
+      "graph": "hush-step.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "NeuralNetwork",
+      "units": "CPUOnly",
+      "options": {
+        "ModelFormat": "NeuralNetwork",
+        "MLComputeUnits": "CPUOnly",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1
+        ],
+        "kernel_events": {
+          "CPUExecutionProvider": 23,
+          "CoreMLExecutionProvider": 8
+        },
+        "executed_nodes": {
+          "CPUExecutionProvider": 23,
+          "CoreMLExecutionProvider": 8
+        },
+        "operators": {
+          "CPUExecutionProvider": {
+            "Concat": 2,
+            "Einsum": 7,
+            "GRU": 5,
+            "Squeeze": 3,
+            "Reshape": 2,
+            "Transpose": 2,
+            "ConvTranspose": 2
+          },
+          "CoreMLExecutionProvider": {
+            "8954078844334039325_CoreML_8954078844334039325_0": 1,
+            "8954078844334039325_CoreML_8954078844334039325_1": 1,
+            "8954078844334039325_CoreML_8954078844334039325_2": 1,
+            "8954078844334039325_CoreML_8954078844334039325_3": 1,
+            "8954078844334039325_CoreML_8954078844334039325_4": 1,
+            "8954078844334039325_CoreML_8954078844334039325_5": 1,
+            "8954078844334039325_CoreML_8954078844334039325_6": 1,
+            "8954078844334039325_CoreML_8954078844334039325_7": 1
+          }
+        },
+        "trace": "hush-step-CoreMLExecutionProvider-NeuralNetwork-CPUOnly.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 4.470348358154297e-07,
+            "coefs": 4.172325134277344e-07,
+            "convolution_history": 0.0,
+            "gru": 2.115964889526367e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            382.458,
+            380.042,
+            358.125,
+            380.958,
+            368.584,
+            378.333,
+            361.75,
+            372.333,
+            356.916,
+            375.083,
+            367.083,
+            475.375
+          ],
+          "cpu_us": [
+            432.0,
+            453.0,
+            406.0,
+            432.0,
+            419.0,
+            429.0,
+            432.0,
+            422.0,
+            406.0,
+            423.0,
+            420.0,
+            552.0
+          ],
+          "median_wall_us": 373.708,
+          "median_cpu_us": 426.0
+        },
+        {
+          "width": 8,
+          "calls_per_step": 8,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 3.8743019104003906e-07,
+            "coefs": 3.8743019104003906e-07,
+            "convolution_history": 0.0,
+            "gru": 2.734363079071045e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            2878.291,
+            3056.833,
+            2903.958,
+            2874.084,
+            2874.75,
+            2893.334,
+            2889.416,
+            2887.084,
+            3000.541,
+            2858.625,
+            2863.25,
+            2872.583
+          ],
+          "cpu_us": [
+            3344.0,
+            3521.0,
+            3367.0,
+            3323.0,
+            3297.0,
+            3351.0,
+            3352.0,
+            3351.0,
+            3416.0,
+            3299.0,
+            3295.0,
+            3307.0
+          ],
+          "median_wall_us": 2882.6875,
+          "median_cpu_us": 3347.5
+        },
+        {
+          "width": 32,
+          "calls_per_step": 32,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 4.172325134277344e-07,
+            "coefs": 6.556510925292969e-07,
+            "convolution_history": 0.0,
+            "gru": 3.993511199951172e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            11494.709,
+            11439.917,
+            11378.333,
+            11366.875,
+            11414.125,
+            11400.875,
+            11609.166,
+            11655.875,
+            11550.291,
+            11475.708,
+            11559.917,
+            11114.458
+          ],
+          "cpu_us": [
+            13242.0,
+            13212.0,
+            13148.0,
+            13106.0,
+            13171.0,
+            13206.0,
+            13377.0,
+            13418.0,
+            13327.0,
+            13274.0,
+            13350.0,
+            12928.0
+          ],
+          "median_wall_us": 11457.8125,
+          "median_cpu_us": 13227.0
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    },
+    {
+      "id": "hush-batched-CoreMLExecutionProvider-NeuralNetwork-CPUOnly",
+      "graph": "hush-batched.onnx",
+      "requested": "CoreMLExecutionProvider",
+      "format": "NeuralNetwork",
+      "units": "CPUOnly",
+      "options": {
+        "ModelFormat": "NeuralNetwork",
+        "MLComputeUnits": "CPUOnly",
+        "AllowLowPrecisionAccumulationOnGPU": "0"
+      },
+      "providers": [
+        "CoreMLExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "profile": {
+        "profile_widths": [
+          1,
+          8,
+          32
+        ],
+        "kernel_events": {
+          "CPUExecutionProvider": 282,
+          "CoreMLExecutionProvider": 24
+        },
+        "executed_nodes": {
+          "CPUExecutionProvider": 94,
+          "CoreMLExecutionProvider": 8
+        },
+        "operators": {
+          "CPUExecutionProvider": {
+            "Split": 2,
+            "Reshape": 8,
+            "Squeeze": 5,
+            "Concat": 3,
+            "Slice": 32,
+            "Add": 10,
+            "Div": 10,
+            "Mul": 20,
+            "FusedMatMul": 1,
+            "MatMul": 1,
+            "ConvTranspose": 2
+          },
+          "CoreMLExecutionProvider": {
+            "5384850192457626416_CoreML_5384850192457626416_0": 1,
+            "5384850192457626416_CoreML_5384850192457626416_1": 1,
+            "5384850192457626416_CoreML_5384850192457626416_2": 1,
+            "5384850192457626416_CoreML_5384850192457626416_3": 1,
+            "5384850192457626416_CoreML_5384850192457626416_4": 1,
+            "5384850192457626416_CoreML_5384850192457626416_5": 1,
+            "5384850192457626416_CoreML_5384850192457626416_6": 1,
+            "5384850192457626416_CoreML_5384850192457626416_7": 1
+          }
+        },
+        "trace": "hush-batched-CoreMLExecutionProvider-NeuralNetwork-CPUOnly.nodes.json.gz"
+      },
+      "assigned": true,
+      "timings": [
+        {
+          "width": 1,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 2.682209014892578e-07,
+            "coefs": 4.172325134277344e-07,
+            "convolution_history": 0.0,
+            "gru": 3.039836883544922e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            507.875,
+            493.458,
+            498.5,
+            501.5,
+            509.083,
+            498.334,
+            496.0,
+            494.5,
+            506.417,
+            497.334,
+            501.042,
+            499.708
+          ],
+          "cpu_us": [
+            583.0,
+            598.0,
+            572.0,
+            574.0,
+            581.0,
+            571.0,
+            601.0,
+            570.0,
+            579.0,
+            569.0,
+            573.0,
+            600.0
+          ],
+          "median_wall_us": 499.10400000000004,
+          "median_cpu_us": 576.5
+        },
+        {
+          "width": 8,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 3.8743019104003906e-07,
+            "coefs": 4.172325134277344e-07,
+            "convolution_history": 0.0,
+            "gru": 2.995133399963379e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            707.458,
+            727.209,
+            704.625,
+            695.667,
+            699.042,
+            814.667,
+            740.458,
+            739.042,
+            702.458,
+            692.959,
+            688.75,
+            687.583
+          ],
+          "cpu_us": [
+            775.0,
+            820.0,
+            773.0,
+            761.0,
+            758.0,
+            874.0,
+            849.0,
+            798.0,
+            760.0,
+            747.0,
+            749.0,
+            761.0
+          ],
+          "median_wall_us": 703.5415,
+          "median_cpu_us": 767.0
+        },
+        {
+          "width": 32,
+          "calls_per_step": 1,
+          "steps": 12,
+          "warmup": 3,
+          "max_abs_error": {
+            "mask": 4.470348358154297e-07,
+            "coefs": 6.854534149169922e-07,
+            "convolution_history": 0.0,
+            "gru": 3.6656856536865234e-06
+          },
+          "accuracy_pass": true,
+          "wall_us": [
+            1214.416,
+            1146.5,
+            1138.208,
+            1141.541,
+            1129.833,
+            1142.667,
+            1136.958,
+            1133.209,
+            1181.833,
+            1130.0,
+            1142.875,
+            1142.791
+          ],
+          "cpu_us": [
+            1266.0,
+            1222.0,
+            1196.0,
+            1198.0,
+            1191.0,
+            1199.0,
+            1212.0,
+            1188.0,
+            1228.0,
+            1185.0,
+            1200.0,
+            1215.0
+          ],
+          "median_wall_us": 1142.1039999999998,
+          "median_cpu_us": 1199.5
+        }
+      ],
+      "accuracy_pass": true,
+      "status": "ok"
+    }
+  ]
+}
