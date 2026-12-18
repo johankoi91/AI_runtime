@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<title id="title">声流 Runtime 的技术架构</title>
+<desc id="desc">宿主可选择通用 VoiceRuntime 或 Hush 专用的多流入口。Hush 按批调度 CPU 和 GPU，隔离每路历史。</desc>
+<defs><marker id="arr" markerWidth="10" markerHeight="10" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 8 8"><path d="M0 0 8 4 0 8Z" fill="#577389"/></marker></defs>
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f5f8fb" stroke="none" stroke-width="2"/>
+<path d="M65 61v18" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#006e63" stroke-width="6"/>
+<path d="M76 51v38" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#006e63" stroke-width="6"/>
+<path d="M87 36v68" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#006e63" stroke-width="6"/>
+<path d="M98 56v28" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#006e63" stroke-width="6"/>
+<path d="M109 46v48" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#006e63" stroke-width="6"/>
+<path d="M120 59v22" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#006e63" stroke-width="6"/>
+<text x="150" y="86" fill="#102b47" font-size="46" font-weight="700" text-anchor="start">声流 Runtime 的技术架构</text>
+<text x="1540" y="80" fill="#006e63" font-size="26" font-weight="700" text-anchor="end">VoiceFlow Runtime  /  1.5</text>
+<rect x="60" y="128" width="1480" height="92" rx="16" fill="#102b47" stroke="none" stroke-width="2"/>
+<text x="94" y="185" fill="#ffffff" font-size="31" font-weight="700" text-anchor="start">宿主应用</text>
+<text x="301" y="183" fill="#cbe0f5" font-size="26" font-weight="500" text-anchor="start">RTC 通话   /   Mac 本地处理   /   压力回放</text>
+<text x="1504" y="183" fill="#ffffff" font-size="25" font-weight="500" text-anchor="end">采集与重采样　·　播放与网络　·　会话管理</text>
+<path d="M287 220v40" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<path d="M1043 220v40" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<rect x="60" y="264" width="456" height="465" rx="16" fill="#e6effb" stroke="#c1d5ef" stroke-width="2"/>
+<text x="90" y="317" fill="#2556a5" font-size="30" font-weight="700" text-anchor="start">通用入口   VoiceRuntime</text>
+<rect x="84" y="344" width="408" height="99" rx="16" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="110" y="384" fill="#102b47" font-size="27" font-weight="700" text-anchor="start">按流创建节点链</text>
+<text x="110" y="420" fill="#3f5971" font-size="22" font-weight="500" text-anchor="start">Pipeline  ·  DSP 或模型节点</text>
+<path d="M288 443v27" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<rect x="84" y="475" width="408" height="99" rx="16" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="110" y="515" fill="#102b47" font-size="27" font-weight="700" text-anchor="start">安排前台与后台任务</text>
+<text x="110" y="551" fill="#3f5971" font-size="22" font-weight="500" text-anchor="start">CPU 与 Metal 任务调度</text>
+<path d="M288 574v27" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<rect x="84" y="606" width="408" height="99" rx="16" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="110" y="646" fill="#102b47" font-size="27" font-weight="700" text-anchor="start">逐流交付与观测</text>
+<text x="110" y="682" fill="#3f5971" font-size="22" font-weight="500" text-anchor="start">采样时钟、排尾、重置、追踪</text>
+<rect x="548" y="264" width="992" height="465" rx="16" fill="#e1f4f0" stroke="#acd9d2" stroke-width="2"/>
+<text x="580" y="317" fill="#006e63" font-size="30" font-weight="700" text-anchor="start">Hush 多流入口   HushRuntime</text>
+<text x="1510" y="315" fill="#006e63" font-size="22" font-weight="500" text-anchor="end">Apple Silicon  ·  M5 Pro 完整路径</text>
+<rect x="574" y="344" width="940" height="99" rx="16" fill="#006e63" stroke="none" stroke-width="2"/>
+<text x="600" y="384" fill="#ffffff" font-size="28" font-weight="700" text-anchor="start">状态感知调度器</text>
+<text x="600" y="419" fill="#ffffff" font-size="23" font-weight="500" text-anchor="start">按最早期限选流　→　结合积压和负载确定批量　→　比较耗时与 CPU 成本</text>
+<path d="M767 443v30" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<path d="M1249 443v30" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<rect x="574" y="477" width="386" height="112" rx="16" fill="#ffffff" stroke="none" stroke-width="2"/>
+<rect x="982" y="477" width="532" height="112" rx="16" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="600" y="520" fill="#102b47" font-size="27" font-weight="700" text-anchor="start">CPU 执行</text>
+<text x="600" y="561" fill="#3f5971" font-size="23" font-weight="500" text-anchor="start">本地整图推理或设备故障接管</text>
+<text x="1008" y="520" fill="#102b47" font-size="27" font-weight="700" text-anchor="start">GPU 执行  ·  一次 Metal 提交</text>
+<text x="1008" y="561" fill="#3f5971" font-size="22" font-weight="500" text-anchor="start">Shader 与可选 TensorOps 在同一 GPU 协作</text>
+<path d="M767 589v24" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3"/>
+<path d="M1249 589v24" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3"/>
+<rect x="574" y="613" width="940" height="92" rx="16" fill="#ffffff" stroke="none" stroke-width="2"/>
+<text x="600" y="650" fill="#006e63" font-size="26" font-weight="700" text-anchor="start">Apple 统一内存</text>
+<text x="600" y="685" fill="#3f5971" font-size="23" font-weight="500" text-anchor="start">跨流共享权重与批次工作区，每路独立保存历史，校验后切换状态版本</text>
+<rect x="60" y="765" width="1480" height="89" rx="16" fill="#ffffff" stroke="#d0e0ed" stroke-width="2"/>
+<text x="90" y="819" fill="#102b47" font-size="27" font-weight="700" text-anchor="start">共同的流式约定</text>
+<path d="M344 788v43" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#d0e0ed" stroke-width="2"/>
+<text x="384" y="819" fill="#3f5971" font-size="25" font-weight="500" text-anchor="start">连续送入 PCM</text>
+<path d="M584 809h66" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<text x="690" y="819" fill="#3f5971" font-size="25" font-weight="500" text-anchor="start">按时间取帧</text>
+<path d="M873 809h66" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<text x="983" y="819" fill="#3f5971" font-size="25" font-weight="500" text-anchor="start">排空或重置</text>
+<path d="M1155 809h66" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#577389" stroke-width="3" marker-end="url(#arr)"/>
+<text x="1268" y="819" fill="#3f5971" font-size="25" font-weight="500" text-anchor="start">按流核对交付结果</text>
+</svg>

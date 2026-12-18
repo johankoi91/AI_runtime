@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -18,10 +19,15 @@ struct Pipeline {
 };
 
 struct RuntimeOptions {
-  RoutingPolicy policy = RoutingPolicy::Adaptive;
-  std::size_t cpu_workers = 1;
+  RoutingPolicy policy = RoutingPolicy::MinimizeCPU;
+  std::size_t cpu_workers = 1;  // Fixed pool capacity, initially all active.
   std::size_t max_streams = 8;
   std::size_t max_background = 2;
+  // Leave time for jitter and publishing results under MinimizeCPU.
+  // This does not change the consumer's delivery clock.
+  std::chrono::microseconds deadline_guard{1000};
+  // Learn wall time even on pinned routes. Process CPU costs stay calibrated.
+  bool online_costs = false;
 };
 
 enum class LateAction { Silence, AlignedInput };
@@ -31,6 +37,13 @@ struct StreamOptions {
   std::chrono::milliseconds budget{30};
   std::size_t capacity = 12;
   LateAction late = LateAction::Silence;
+  // Opt-in pruning for a one-hop processor that supports history-only steps.
+  // Never relaxes the delivery clock or skips input. Disabled by default.
+  bool fast_catch_up = false;
+  // Independent bounded completion and trace buffers. This never changes
+  // the number of input or delivery slots, nor a frame's deadline.
+  bool route_deadlines = false;
+  std::size_t observation_capacity = 0; // zero inherits capacity
 };
 
 struct Packet {
@@ -73,6 +86,19 @@ class VoiceStream {
   std::unique_ptr<Impl> impl_;
 };
 
+// Each signature must denote a distinct, CPU-pinned, state-equivalent
+// implementation for 1, 2, 4 or 8 steps, in this order.
+struct BackgroundBatch {
+  std::array<std::string, 4> signatures;
+  std::size_t steps = 8;
+  std::chrono::microseconds quantum{10000};
+};
+struct BackgroundSlice {
+  std::size_t offset, steps;
+  double budget_us;  // quantum minus foreground reserve and guard, floored at 0
+};
+using RouteObserver = std::function<void(const RouteResult&)>;
+
 // One independently ordered background sequence with at most one job in flight.
 // Handle destruction waits for its outstanding task before releasing the lane.
 class BackgroundLane {
@@ -80,7 +106,15 @@ class BackgroundLane {
   ~BackgroundLane();
   BackgroundLane(const BackgroundLane&) = delete;
   BackgroundLane& operator=(const BackgroundLane&) = delete;
-  bool try_submit(const std::string& signature, std::function<void(const Backend&)> work);
+  // The optional observer runs on retirement (wait or the next submission).
+  bool try_submit(const std::string& signature, std::function<void(const Backend&)> work,
+                  RouteObserver observe = {});
+  // The same mutable state must be advanced once, in increasing offset order.
+  // Each slice yields the lane. The observer runs on the coordinator after
+  // each completed slice. Neither callback may re-enter this handle.
+  bool try_submit_sliced(BackgroundBatch batch,
+                         std::function<void(const Backend&, BackgroundSlice)> work,
+                         RouteObserver observe = {});
   void wait();
   std::size_t completed() const;
  private:
@@ -96,6 +130,11 @@ class VoiceRuntime {
                CostTable costs, RuntimeOptions options = {});
   std::unique_ptr<VoiceStream> open(Pipeline pipeline, StreamOptions options = {}) const;
   std::unique_ptr<BackgroundLane> background() const;
+  ServiceCost estimate(const std::string& signature) const;
+  // Thread-safe. Changes admission and the next background slice budget
+  // across all handles sharing this runtime. Existing tasks stay in place.
+  void set_active_cpu_workers(std::size_t count);
+  std::size_t active_cpu_workers() const;
  private:
   struct Resources;
   std::shared_ptr<Resources> resources_;

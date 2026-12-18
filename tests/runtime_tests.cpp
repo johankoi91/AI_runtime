@@ -4,11 +4,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iomanip>
 #include <iostream>
-#include <sstream>
+#include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -66,9 +68,38 @@ void print_summary_line(std::string_view label, int value) {
   std::cout << std::left << std::setw(18) << label << ": " << value << "\n";
 }
 
-// 这是一个非常轻量的测试辅助结构。
-// 它不像 gtest 那么正式，但足够当前学习阶段使用。
+// 并行运行的测试进程各自持有一个临时目录。
+struct TestFiles {
+  std::filesystem::path dir;
+
+  TestFiles() {
+    const auto root = std::filesystem::temp_directory_path();
+    std::random_device random;
+    do {
+      dir = root / ("mini-runtime-tests-" + std::to_string(random()));
+    } while (!std::filesystem::create_directory(dir));
+  }
+  TestFiles(const TestFiles&) = delete;
+  TestFiles& operator=(const TestFiles&) = delete;
+
+  ~TestFiles() {
+    std::error_code error;
+    std::filesystem::remove_all(dir, error);
+    if (error) std::cerr << "Failed to clean up " << dir << ": " << error.message() << '\n';
+  }
+
+  std::string write(const char* name, const std::vector<std::uint8_t>& bytes) const {
+    const auto path = dir / name;
+    std::ofstream file(path, std::ios::binary);
+    file.exceptions(std::ios::failbit | std::ios::badbit);
+    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    file.close();
+    return path.string();
+  }
+};
+
 struct TestContext {
+  TestFiles files;
   int checks = 0;
   int failures = 0;
 
@@ -243,7 +274,7 @@ void test_audio_stream(TestContext& ctx) {
 }
 
 void test_weight_file(TestContext& ctx) {
-  const std::string path = "/tmp/mini-runtime-stage1-weights.bin";
+  const auto path = (ctx.files.dir / "weights.bin").string();
   const std::vector<runtime::WeightTensor> expected = {
       {.name = "encoder.bias", .shape = {2}, .values = {0.25f, -0.5f}},
       {.name = "encoder.weight", .shape = {2, 2}, .values = {1.0f, 2.0f, 3.0f, 4.0f}},
@@ -327,10 +358,7 @@ void test_onnx_weights(TestContext& ctx) {
   append_field(graph, 5, tensor);
   std::vector<std::uint8_t> model;
   append_field(model, 7, graph);
-  const std::string path = "/tmp/mini-runtime-stage9-model.onnx";
-  std::ofstream file(path, std::ios::binary | std::ios::trunc);
-  file.write(reinterpret_cast<const char*>(model.data()), static_cast<std::streamsize>(model.size()));
-  file.close();
+  const auto path = ctx.files.write("model.onnx", model);
 
   const auto loaded = runtime::OnnxWeights::read_model(path);
   ctx.expect_true(loaded.size() == 1, "ONNX reader should find one initializer");
@@ -408,11 +436,7 @@ void test_hush_bundle(TestContext& ctx) {
   append_tar_entry(tar, "enc.onnx", "encoder");
   append_tar_entry(tar, "config.ini", "[df]\nsr=16000\n");
   tar.resize(tar.size() + 1024, 0);
-  const std::string path = "/tmp/mini-runtime-stage10-model.tar.gz";
-  const auto compressed = gzip_bytes(tar);
-  std::ofstream file(path, std::ios::binary | std::ios::trunc);
-  file.write(reinterpret_cast<const char*>(compressed.data()), static_cast<std::streamsize>(compressed.size()));
-  file.close();
+  const auto path = ctx.files.write("bundle.tar.gz", gzip_bytes(tar));
   const runtime::HushModelBundle bundle = runtime::HushModelBundle::read(path);
   ctx.expect_true(bundle.entries().size() == 2, "Hush bundle should list regular files");
   ctx.expect_true(bundle.has("enc.onnx"), "Hush bundle should contain encoder model");
@@ -458,11 +482,7 @@ void test_hush_model(TestContext& ctx) {
   append_tar_entry(tar, "erb_dec.onnx", std::string(erb_onnx.begin(), erb_onnx.end()));
   append_tar_entry(tar, "df_dec.onnx", std::string(df_onnx.begin(), df_onnx.end()));
   tar.resize(tar.size() + 1024, 0);
-  const std::string path = "/tmp/mini-runtime-stage12-model.tar.gz";
-  const auto compressed = gzip_bytes(tar);
-  std::ofstream file(path, std::ios::binary | std::ios::trunc);
-  file.write(reinterpret_cast<const char*>(compressed.data()), static_cast<std::streamsize>(compressed.size()));
-  file.close();
+  const auto path = ctx.files.write("model.tar.gz", gzip_bytes(tar));
   const runtime::HushModel model = runtime::HushModel::load(path);
   ctx.expect_true(model.config_ini.find("sr=16000") != std::string::npos, "Hush model should load config");
   ctx.expect_true(model.config.sample_rate == 16000 && model.config.hop_size == 160,
@@ -564,7 +584,13 @@ void test_onnx_execution_plan(TestContext& ctx) {
   ctx.expect_true(plan.nodes()[0].graph_index == 1 && plan.nodes()[1].graph_index == 0,
                   "execution plan should topologically order nodes");
   ctx.expect_true(plan.output_users("a") == 1, "execution plan should count value users");
-  ctx.expect_true(plan.peak_live_values() > 0, "execution plan should report live values");
+  ctx.expect_true(plan.peak_live_values() == 1 && plan.nodes()[0].output_users == 1,
+                  "external inputs must not underflow the live slot count");
+  graph.nodes.push_back({.name = "branch", .op_type = "Add", .inputs = {"a", "a"}, .outputs = {"c"}});
+  graph.outputs = {"b", "c"};
+  auto branch = runtime::OnnxExecutionPlan::compile(graph);
+  ctx.expect_true(branch.output_users("a") == 3 && branch.peak_live_values() == 2,
+                  "duplicate uses must retire once while both graph outputs stay live");
   ctx.expect_true(!plan.is_graph_output("a"), "execution plan should distinguish graph outputs");
 }
 
@@ -916,6 +942,74 @@ void test_hush_stream_session(TestContext& ctx) {
   ctx.expect_true(rejected_frame, "session should reject non-Hush audio format");
 }
 
+void test_hush_dft(TestContext& ctx) {
+  // Force Hush's high-SNR passthrough branch to exercise both transforms and
+  // overlap-add without a model bundle. Compare with the original scalar DFT.
+  constexpr float pi = 3.14159265358979323846f;
+  for (std::size_t n : {320, 512}) {
+    const auto hop = n / 2;
+    runtime::HushModel model;
+    model.config.fft_size = n;
+    model.config.hop_size = hop;
+    runtime::OnnxNode snr;
+    snr.name = "fixed_snr";
+    snr.op_type = "Constant";
+    snr.outputs = {"lsnr"};
+    snr.attributes.push_back({.name = "value", .has_tensor = true,
+                              .tensor = {.name = "", .shape = {1}, .values = {40.f}}});
+    model.encoder.nodes = {snr};
+    model.encoder.outputs = {"lsnr"};
+    runtime::CPUBackend cpu;
+    runtime::MemoryPool pool;
+    runtime::HushFrontend frontend(model.config);
+    runtime::HushStreamSession session(model, cpu);
+    std::vector<float> input(n), overlap(hop), expected(hop), spectrum(n + 2);
+    auto window = [n](std::size_t sample) {
+      const float sine = std::sin(0.5f * pi * (sample + 0.5f) / (n / 2.f));
+      return std::sin(0.5f * pi * sine * sine);
+    };
+    for (int step = 0; step < 3; ++step) {
+      std::copy_n(input.begin() + hop, hop, input.begin());
+      for (std::size_t j = 0; j < hop; ++j)
+        input[hop + j] = (static_cast<int>((j * 73 + 27 * step) % 211) - 105) / 256.f;
+      auto frame = runtime::AudioFrame::mono_16k({input.begin() + hop, input.end()});
+      const auto features = frontend.process(frame);
+      const float scale = 2.f * hop / (n * n);
+      for (std::size_t k = 0; k <= hop; ++k) {
+        float re = 0, im = 0;
+        for (std::size_t j = 0; j < n; ++j) {
+          const float value = input[j] * window(j);
+          const float angle = 2.f * pi * static_cast<float>(k * j) / n;
+          re += value * std::cos(angle);
+          im -= value * std::sin(angle);
+        }
+        spectrum[k * 2] = re * scale;
+        spectrum[k * 2 + 1] = im * scale;
+      }
+      ctx.expect_true(std::memcmp(features.spectrum.data<float>(), spectrum.data(),
+                                  spectrum.size() * sizeof(float)) == 0, "Hush analysis changed");
+      for (std::size_t j = 0; j < n; ++j) {
+        float sum = 0;
+        for (std::size_t k = 0; k < n; ++k) {
+          const auto source = 2 * (k <= hop ? k : n - k);
+          const float re = spectrum[source];
+          const float im = k <= hop ? spectrum[source + 1] : -spectrum[source + 1];
+          const float angle = 2.f * pi * k * j / n;
+          sum += re * std::cos(angle) - im * std::sin(angle);
+        }
+        const float time = sum * window(j);  // Round before the separate overlap-add.
+        if (j < hop) expected[j] = time + overlap[j];
+        else overlap[j - hop] = time;
+      }
+      pool.reset();
+      const auto audio = session.process_audio(frame, "erb", "df", "unused", cpu, pool);
+      ctx.expect_true(audio.sample_count() == hop &&
+                      std::memcmp(audio.samples().data(), expected.data(), hop * sizeof(float)) == 0,
+                      "Hush synthesis or overlap-add changed");
+    }
+  }
+}
+
 void test_hush_frontend(TestContext& ctx) {
   runtime::HushConfig config;
   runtime::HushFrontend frontend(config);
@@ -1019,6 +1113,7 @@ int main() {
       {"onnx_slice", test_onnx_slice},
       {"onnx_einsum", test_onnx_einsum},
       {"hush_frontend", test_hush_frontend},
+      {"hush_dft", test_hush_dft},
       {"erb_mask", test_erb_mask},
       {"backend_istft", test_backend_istft},
   };

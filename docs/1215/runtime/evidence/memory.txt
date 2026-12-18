@@ -1,4 +1,0 @@
-batch=1 iteration=128 footprint_mib=98.5631 chunks=1
-batch=1 peak_mib=98.5631 pool_peak_bytes=104880 stable=true
-batch=32 iteration=128 footprint_mib=102.813 chunks=3
-batch=32 peak_mib=102.86 pool_peak_bytes=3038324 stable=true

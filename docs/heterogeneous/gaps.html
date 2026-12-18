@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src 'none';base-uri 'none';form-action 'none'">
+<title>声流 Runtime 1.5｜30 项专项验收记录</title>
+<style>
+:root{--bg:#08121e;--panel:#101f30;--ink:#edf5ff;--muted:#afc4d9;--line:#2b4258;--mint:#71e6bf;--sky:#90bdff;--gold:#ffbe70;--red:#ff9b9b;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{width:min(1190px,92%);margin:auto;padding:32px 0 64px}
+.brand,.top,.bar,#filters,footer,.search{display:flex;gap:12px;align-items:center}
+.brand{color:var(--mint);font-size:16px;font-weight:650;letter-spacing:.025em}
+.brand svg{width:32px}
+h1,h2,h3,h4,p,blockquote{margin:0}h1{font-size:clamp(26px,3.4vw,43px);line-height:1.27;letter-spacing:-.035em;margin:16px 0}
+header p,section>p,li{color:var(--muted);max-width:96ch}
+header p+p,section>p+p{margin-top:6px}
+a{color:var(--sky);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:var(--mint)}strong{color:var(--ink)}
+code{font: .92em/1.55 var(--mono);color:#b9dcff;overflow-wrap:anywhere}
+button,input{background:#112338;color:var(--ink);border:1px solid #435e79;border-radius:9px;font:inherit;font-size:14px;padding:8px 14px;min-height:44px}
+button{font-weight:550;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+nav{margin:22px 0 0;border-block:1px solid var(--line);padding:16px 0 12px}
+.bar{flex-wrap:wrap;justify-content:space-between}.search{flex:auto}
+.search input{flex:1;min-width:0;max-width:520px;background:var(--bg);font-size:16px}
+#filters{gap:8px;flex-wrap:wrap;margin-top:12px}
+#filters button{color:var(--ink);background:transparent}
+#filters b{padding-left:6px;font:650 16px var(--mono);color:var(--tone,var(--mint))}
+#filters button[aria-pressed=true]{background:#143d39;border-color:#70dfbd;box-shadow:inset 0 0 0 1px #70dfbd}
+#count{font-size:14px;color:var(--muted);margin-top:9px}
+.mint{--tone:var(--mint)}.gold{--tone:var(--gold)}.blue{--tone:var(--sky)}.red{--tone:var(--red)}.neutral{--tone:var(--ink)}
+section{margin-top:32px}h2{font-size:clamp(20px,2vw,26px);line-height:1.42;margin-bottom:12px;letter-spacing:-.02em}
+h3{font-size:18px;line-height:1.5}section>h3{margin:16px 0 8px}
+h4,footer>span{color:var(--muted);font-size:13px;font-weight:600}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:15px;margin:12px 0 16px;padding:19px 23px;break-inside:avoid;scroll-margin:18px}
+.top{align-items:baseline}.top h3{flex:1}.number{font:600 18px var(--mono);color:var(--mint)}
+.verdict{color:var(--tone);font-size:14px;font-weight:600;padding:2px 11px;border:1px solid;border-radius:8px}.verdict strong{color:inherit}
+.detail{display:grid;grid-template-columns:1fr 1fr;gap:14px 34px;padding:14px 0}
+.detail p{margin-top:3px}.detail>div{min-width:0}
+footer{border-top:1px solid var(--line);padding-top:10px;align-items:baseline;font-size:14px}footer>span{flex:none}
+footer a{display:inline-block;margin-right:5px;padding-block:2px}
+blockquote{border-left:3px solid var(--mint);margin:12px 0;padding-left:16px;color:var(--muted)}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:12px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:10px 13px;vertical-align:top;text-align:left;border-bottom:1px solid var(--line)}
+th{background:#142d3c;white-space:nowrap}tr:last-child td{border:0}
+#empty{padding:30px 0;color:var(--muted)}
+@media(max-width:760px){
+ main{padding-top:18px;width:93%}.detail{grid-template-columns:1fr}
+ .item{padding:15px}.top{display:grid;grid-template-columns:auto 1fr;gap:6px 10px}
+ .top h3{grid-column:1/-1;grid-row:2}.verdict{justify-self:start}
+ .bar{gap:8px}.search{width:100%;gap:8px}#filters{gap:7px}button{padding:8px 11px}
+ .search label{font-size:14px}footer{display:block}footer>span{display:block;margin-bottom:3px}footer a{padding:6px 0}
+}
+@media print{
+ @page{margin:15mm}
+ :root{--ink:#101828;--muted:#36455c;--bg:white;--panel:white;--line:#c5cfdb;--mint:#04654f;--sky:#12477a;--gold:#855400;--red:#862121}
+ main{width:100%;padding:0}body{font-size:10pt;line-height:1.45}
+ nav,.brand,#empty{display:none!important}h1{font-size:20pt}h2{font-size:15pt}h3{font-size:12pt}h2,h3,h4{break-after:avoid}
+ .item{margin:8pt 0;padding:9pt;border-radius:4pt}.detail{gap:14pt;padding:7pt 0;grid-template-columns:1fr 1fr}
+ .top{display:flex}.verdict,footer,h4,footer>span{font-size:9pt}
+ code,th{color:var(--ink);background:white}.scroll{overflow:visible}table{font-size:9pt}th,td{padding:5pt}
+}
+</style>
+</head>
+<body><main>
+<header>
+<div class="brand"><svg viewBox="0 0 44 36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M2 16v4m8-11v18m8-24v30m8-22v14m8-18v22m8-14v6"/></svg>声流 Runtime</div>
+<h1>声流 Runtime 1.5｜30 项专项验收记录</h1><p>2026 年 12 月 17 日，在 Apple M5 Pro Mac mini、macOS 27.3、arm64 Release 上复核。编号和问题沿用 1.3 原清单。以下结论对应各项实验当时的代码和设备。随包保留演示回放、关键摘要和部分原始记录。未附原始数据的项目列出实现、测试或复测方法，供重新采集时参考。</p>
+<p><a href="README.md">最终版实测索引</a> · <a href="studies/overload.md">过载恢复</a> · <a href="studies/apple-capacity.md">修复前的官方加速对照</a></p>
+<p><strong>阅读范围</strong>　各项沿用原始环境、时长与验收标准。四路径切换验证针对 Hush 末端投影和激活。当前 HushRuntime 将计算分配给 CPU 和 Metal，同一 GPU 上的 Shader 与 TensorOps 共享一次提交。ANE 仅保留实验记录。</p>
+<p><a href="diagnostics.html">六轨同轮逐帧诊断</a> · <a href="routes.html">四路径对照</a> · <a href="industry.html">早期行业对照</a> · <a href="evidence/gaps/regular.json.gz">实时调度时间线数据</a></p>
+<p>“已验证”表示指定范围内有直接检查。“有限验证”列出已完成的范围和不能外推的结论。“按约定替代”表示使用用户同意的替代输入。“未达到”表示本轮没有通过原定目标。</p>
+</header>
+<nav aria-label="筛选验收项">
+<div class="bar"><div class="search"><label for="search">搜索</label><input id="search" type="search" placeholder="编号、问题、方案或证据" autocomplete="off"><button id="clear">清除</button></div>
+<button id="print">打印当前结果</button></div>
+<div id="filters" role="group" aria-label="按结论筛选"><button data-status="" aria-pressed="true">全部 <b>30</b></button><button data-status="已验证" class="mint" aria-pressed="false">已验证 <b>24</b></button><button data-status="有限验证" class="gold" aria-pressed="false">有限验证 <b>4</b></button><button data-status="未达到" class="red" aria-pressed="false">未达到 <b>1</b></button><button data-status="按约定替代" class="blue" aria-pressed="false">按约定替代 <b>1</b></button></div>
+<p id="count" role="status">共 30 项</p>
+</nav>
+<p id="empty" hidden>没有匹配的验收项。请清除筛选条件，或换一个关键词。</p>
+<div id="sections"><section class="group"><h2>计算图与设备调度</h2>
+<article class="item" id="item-01" data-number="01" data-status="已验证">
+<div class="top"><span class="number">01</span><h3>通用四路径统一调度器</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>引入独立的 DeviceScheduler。每个工作负载注册四种资格与成本，CPU 使用当前工作者，两条 GPU 路径共享资源预约，Core ML 独立提交。</p></div>
+<div><h4>验证结果</h4><p>同一调度器注册两种任务，实测资源互斥、并发、截止时间和异常回退。真实 Hush 用四路径执行投影。整条有状态链仍由外层调度器管理。</p></div></div>
+<footer><span>证据</span><div><a href="../../include/runtime/device_scheduler.h">通用接口</a> · <a href="../../tests/device_scheduler_tests.cpp">调度回归测试</a></div></footer></article>
+<article class="item" id="item-02" data-number="02" data-status="有限验证">
+<div class="top"><span class="number">02</span><h3>统一内存带宽竞争感知</h3>
+<span class="verdict gold">有限验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>六轮交叉测试 84 组，以复制吞吐预测留出轮的 Hush 耗时。</p></div>
+<div><h4>验证结果</h4><p>按节拍测试预测误差由 103.92 降至 56.44 µs。连续执行的预测未改善。DCS 实际字节计数器订阅无有效值。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/synchronized.json">竞争测试摘要</a> · <a href="../../benchmarks/hush_system/pressure.mm">压力测量</a> · <a href="../../apps/voiceflow_live.mm">应用实现</a></div></footer></article>
+<article class="item" id="item-03" data-number="03" data-status="已验证">
+<div class="top"><span class="number">03</span><h3>跨设备共享 Tensor</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>将末层 GRU 双缓冲放入共享存储，CPU 直接写入下游 Metal 与 Core ML 可读取的内存。</p></div>
+<div><h4>验证结果</h4><p>16 组、1,408 帧在该投影边界的显式主机复制合计 0 字节。只计算应用代码中的复制，设备驱动内部没有逐字节统计。</p></div></div>
+<footer><span>证据</span><div><a href="../../benchmarks/hush_system/hush_transitions.cpp">切换矩阵测试</a> · <a href="../../src/hush_device_projection.mm">共享缓冲实现</a></div></footer></article>
+<article class="item" id="item-04" data-number="04" data-status="已验证">
+<div class="top"><span class="number">04</span><h3>跨设备状态双向迁移</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>静态与通用执行器在完整步长边界双向移交两组卷积历史、五组循环状态。四路径切换时历史保留在主机。</p></div>
+<div><h4>验证结果</h4><p>CPU 与 Metal 强制交替 95 次，最大音频绝对差 1.19 × 10⁻⁷，重置、积压中切换及再次进入静态计划均通过。</p></div></div>
+<footer><span>证据</span><div><a href="../../tests/hush_plan_tests.cpp">状态交接测试</a> · <a href="../../src/hush_session.cpp">会话实现</a></div></footer></article>
+<article class="item" id="item-05" data-number="05" data-status="已验证">
+<div class="top"><span class="number">05</span><h3>子图级异构执行计划</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>按数据流和形状依赖扫描 MatMul 或单组 Einsum、可折叠变形和激活。拒绝分叉、状态边界与非法形状。</p></div>
+<div><h4>验证结果</h4><p>真实 Hush 自动定位 73 到 82 共 10 个节点。节点重排、重命名、跨状态及错误形状测试通过。适用范围为已支持的投影模式。</p></div></div>
+<footer><span>证据</span><div><a href="../../src/graph_partition.cpp">划分器</a> · <a href="../../tests/graph_partition_tests.cpp">回归</a></div></footer></article>
+<article class="item" id="item-06" data-number="06" data-status="已验证">
+<div class="top"><span class="number">06</span><h3>设备切换成本预测</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>标定每个有向设备对，交替测同路径和切换路径，取七组差值的中位数。预测只加非负增量，避免重复计算常规搬运。</p></div>
+<div><h4>验证结果</h4><p>可在逐帧记录查看额外代价。关闭滞回时有 4 轮出现路径切换，自动策略 5 轮均保留 CPU。关闭迁移项的 5 轮也都保留 CPU，当前负载未证明单独加入此项有收益。 这段子图没有跨设备搬迁循环历史，结果不适用于任意有状态子图。</p></div></div>
+<footer><span>证据</span><div><a href="../../src/projection_router.cpp">切换成本实现</a> · <a href="../../apps/voiceflow_holdout.mm">留出负载实验</a></div></footer></article>
+<article class="item" id="item-07" data-number="07" data-status="已验证">
+<div class="top"><span class="number">07</span><h3>调度预测误差控制</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>按路径和压力独立更新估计与绝对偏差。预计收益小于误差范围时保持原路径，超出预算时取消保持。</p></div>
+<div><h4>验证结果</h4><p>对照用例中保留小幅优势的原路径，缩短预算后改选更快候选。五轮自动策略的预测平均绝对误差取中位数为 3.35 µs，仅队列预测为 7.72 µs。</p></div></div>
+<footer><span>证据</span><div><a href="../../tests/device_scheduler_tests.cpp">策略测试</a></div></footer></article>
+<article class="item" id="item-08" data-number="08" data-status="已验证">
+<div class="top"><span class="number">08</span><h3>TensorOps 接入真实模型</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>将真实 Hush 权重与本帧 GRU 输出交给 Metal 4 TensorOps，采用高低位分解与浮点累加。</p></div>
+<div><h4>验证结果</h4><p>两轮固定 TensorOps 各 180 帧，最大音频差约 1.42 × 10⁻⁷。 补齐的矩阵列不算音频帧，执行 TensorOps 也不能直接推算 GPU 专用单元利用率。</p></div></div>
+<footer><span>证据</span><div><a href="routes.html">四路径逐帧回放</a> · <a href="../../src/hush_device_projection.mm">投影实现</a></div></footer></article>
+<article class="item" id="item-09" data-number="09" data-status="未达到">
+<div class="top"><span class="number">09</span><h3>ANE 连续子图接入</h3>
+<span class="verdict red">未达到</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>扩展至编码器、ERB 解码器、五层 GRU 与投影，核对设备计划、功耗、数值及两项独立任务重叠。</p></div>
+<div><h4>验证结果</h4><p>64 路每种方式 30 秒。GRU 方案的整批耗时减少 31.3%，CPU 用时增加 20.8%，状态误差 0.17079 超限。保留独立实验，默认继续使用 CPU 和 Metal。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/milestones.json">ANE 精度摘要</a> · <a href="../../benchmarks/ane/run.sh">ANE 实验脚本</a></div></footer></article>
+<article class="item" id="item-10" data-number="10" data-status="已验证">
+<div class="top"><span class="number">10</span><h3>异构路径自动降级</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>设备忙时只回退当前投影，运行失败后隔离候选，在控制线程重建并重新做精度检查。</p></div>
+<div><h4>验证结果</h4><p>三个非 CPU 候选逐一注入隔离，先回 CPU，随后均自动恢复并再次执行。另测复检失败时仍保持禁用。</p></div></div>
+<footer><span>证据</span><div><a href="../../benchmarks/hush_system/hush_transitions.cpp">故障注入与恢复测试</a></div></footer></article></section><section class="group"><h2>实时性与音频连续性</h2>
+<article class="item" id="item-11" data-number="11" data-status="已验证">
+<div class="top"><span class="number">11</span><h3>独立实时消费时钟</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>动态实验使用独立生产与消费线程，各路单独串行化。只在观测窗口收集已完成的交付记录。</p></div>
+<div><h4>验证结果</h4><p>20 秒共 200 个观测窗口、41,640 帧，全部按时就绪。每路有独立记录，末帧排空后核对总量。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/regular.json.gz">动态原始记录</a></div></footer></article>
+<article class="item" id="item-12" data-number="12" data-status="已验证">
+<div class="top"><span class="number">12</span><h3>实际交付时间测量</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>分别记录计划释放到结果就绪、计划释放到消费线程实际读返回的时间。</p></div>
+<div><h4>验证结果</h4><p>同一轮合并就绪 P99 为 19.17 ms，软件取帧 P99 为 34.96 ms。 30 ms 是就绪判定预算，软件消费在到期后取帧，声卡和网络另计。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/regular.json.gz">同轮交付时间线</a> · <a href="../../tests/verify_dynamic_delivery.py">双时钟校验</a></div></footer></article>
+<article class="item" id="item-13" data-number="13" data-status="已验证">
+<div class="top"><span class="number">13</span><h3>过载后的快速追赶</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>在通用 VoiceRuntime 实验中关闭首路保护混音并注入 80 ms 阻塞，对照完整补算与裁剪过期输出、末窗修复。两种路径都不跳过输入历史。</p></div>
+<div><h4>验证结果</h4><p>三次完整补算恢复时间中位数 29.91 ms，快速追赶 19.41 ms。快追每轮裁掉 6～7 帧的输出计算，完整修窗 1 次。首帧和后续 11 帧误差均为零。首轮快追仍有 88 帧回退，完整补算 80 帧，不能保证回退总量下降。 HushRuntime 采用完整计算与合批追赶，恢复判据见单独验收。</p></div></div>
+<footer><span>证据</span><div><a href="../runtime.md#按需实验验收">追赶复测方法</a> · <a href="../../tests/verify_dynamic_delivery.py">交付校验</a> · <a href="studies/overload.md">HushRuntime 恢复</a></div></footer></article>
+<article class="item" id="item-14" data-number="14" data-status="已验证">
+<div class="top"><span class="number">14</span><h3>队列满后的自动恢复</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>输入断点只重置受影响的会话，旧位置保留至原期限并单独计缺失，其他会话继续。</p></div>
+<div><h4>验证结果</h4><p>注入一次拒收，记录 3 帧缺失，重置 1 路，40 ms 后重新按时增强。其余输入继续处理。 另有独立队列满记录，主动拒收与真实队满分开计量。</p></div></div>
+<footer><span>证据</span><div><a href="../../tests/verify_dynamic_delivery.py">输入断点校验</a> · <a href="../../tests/voice_runtime_tests.cpp">队列与时钟测试</a></div></footer></article>
+<article class="item" id="item-15" data-number="15" data-status="已验证">
+<div class="top"><span class="number">15</span><h3>跨设备切换音频连续性</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>覆盖 12 个有方向的切换和 4 个同路径对照，每种以两个会话代次重复，逐样本比较标量参考。</p></div>
+<div><h4>验证结果</h4><p>1,408 帧中切换首帧最大绝对差 1.19 × 10⁻⁷，随后 11 帧最大差 1.19 × 10⁻⁷，其他位置最大差 1.34 × 10⁻⁷。 误差门槛 5 × 10⁻⁵。</p></div></div>
+<footer><span>证据</span><div><a href="../../benchmarks/hush_system/hush_transitions.cpp">逐样本切换测试</a> · <a href="diagnostics.html">六轨回放</a></div></footer></article>
+<article class="item" id="item-16" data-number="16" data-status="按约定替代">
+<div class="top"><span class="number">16</span><h3>真实麦克风闭环</h3>
+<span class="verdict blue">按约定替代</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>按约定使用合成语音通过采集处理链和双轨解码。同时使用静音设备输出自检验证硬件回调。</p></div>
+<div><h4>验证结果</h4><p>合成音频 150 帧通过双轨解码。原生 Audio Unit 静音检查交付 1,160 帧，1,159 帧增强、1 帧回退，停止时已消费 1,154 帧，设备欠载为 0。 检测时没有物理输入设备，未测实际人声拾音、扬声器声压及声学往返延迟。</p></div></div>
+<footer><span>证据</span><div><a href="../../tests/voiceflow_capture_tests.mm">双轨采集测试</a> · <a href="../../apps/voiceflow_monitor_unit.mm">原生回调实现</a></div></footer></article></section><section class="group"><h2>竞争、调度收益与能耗</h2>
+<article class="item" id="item-17" data-number="17" data-status="有限验证">
+<div class="top"><span class="number">17</span><h3>计算竞争与访存竞争分离</h3>
+<span class="verdict gold">有限验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>随机交叉比较计算、小工作集和流式大工作集，分别做按节拍与不休眠测试。记录实际活跃周期和指令。</p></div>
+<div><h4>验证结果</h4><p>6 线程按节拍三组中位数为 147.0、148.8、424.5 µs。热状态正常，但频率和运行核匹配的样本有限，难以单独归因。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/synchronized.json">竞争测试摘要</a> · <a href="../../apps/voiceflow_pressure.mm">压力矩阵实验</a></div></footer></article>
+<article class="item" id="item-18" data-number="18" data-status="已验证">
+<div class="top"><span class="number">18</span><h3>数据驻留与复制对照</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>分别标定显式输入输出复制、共享输出及生产链直接读写共享输入输出。</p></div>
+<div><h4>验证结果</h4><p>显式复制、仅共享输出、共享 GRU 输入与投影输出分别为每步 3,584、1,024、0 字节。共享输入只应用于兼容设备和布局。 搬运字节数与墙钟时间分别报告。</p></div></div>
+<footer><span>证据</span><div><a href="routes.html">投影对照回放</a> · <a href="../../src/hush_device_projection.mm">共享状态</a></div></footer></article>
+<article class="item" id="item-19" data-number="19" data-status="已验证">
+<div class="top"><span class="number">19</span><h3>预测误差与切换门槛</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>同一标定表和输入分别运行自动与关闭滞回的策略。用独立固定路径的对应帧估计误选代价。</p></div>
+<div><h4>验证结果</h4><p>两组、五轮、每策略 1,100 帧。滞回改变了 15 次选择。估计的选路额外耗时中位数从每帧 0.862 µs 降至 0。两种策略均无超时，无法推断所有场景都有收益。 固定路径是另外一次运行，无法同时观测同一帧的所有反事实。</p></div></div>
+<footer><span>证据</span><div><a href="../../apps/voiceflow_holdout.mm">选路对照实验</a> · <a href="../../tests/verify_voiceflow_holdout.py">配对校验</a></div></footer></article>
+<article class="item" id="item-20" data-number="20" data-status="已验证">
+<div class="top"><span class="number">20</span><h3>未参与校准的负载测试</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>使用三位公开朗读者的音频，改变起点、主讲身份、混音比例和负载顺序。每次策略重置模型历史与学习值。</p></div>
+<div><h4>验证结果</h4><p>两组种子 428763、87513，对应 3 × 240 帧和 2 × 190 帧。每种策略在五轮保留输入中都完成全部音频并通过精度校验。 可复现这组留出输入，不能推断所有设备和所有语种。</p></div></div>
+<footer><span>证据</span><div><a href="../../benchmarks/hush_quality/corpus.json">来源和散列</a> · <a href="../../apps/voiceflow_holdout.mm">留出负载实验</a></div></footer></article>
+<article class="item" id="item-21" data-number="21" data-status="已验证">
+<div class="top"><span class="number">21</span><h3>固定策略与动态策略消融实验</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>十种策略包含固定路径、无路由、仅队列、压力估计、去切换成本、去滞回和完整自动，轮换顺序。</p></div>
+<div><h4>验证结果</h4><p>无调度、固定 CPU、自动选路的每秒音频 CPU 毫秒数中位数依次为 31.03、31.72、31.68。五轮自动均选 CPU，当前单路场景没有速度优势。</p></div></div>
+<footer><span>证据</span><div><a href="../../apps/voiceflow_holdout.mm">策略对照实验</a> · <a href="../../tests/verify_voiceflow_holdout.py">同输入校验</a></div></footer></article>
+<article class="item" id="item-22" data-number="22" data-status="已验证">
+<div class="top"><span class="number">22</span><h3>后台公平性</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>同时报后台应到量、截止前完成量、排尾量和最长无进展间隔。</p></div>
+<div><h4>验证结果</h4><p>32 路持续 1 小时，36,000 个八帧批次全部在截止前完成，最长无进展 117.02 ms，最大批次延迟 23.00 ms。 该结果只代表所测任务组合，未提供任意过载下的等待上限保证。</p></div></div>
+<footer><span>证据</span><div><a href="../runtime.md#按需实验验收">长测复跑方法</a> · <a href="../../tests/verify_realtime.py">实时交付校验</a></div></footer></article>
+<article class="item" id="item-23" data-number="23" data-status="已验证">
+<div class="top"><span class="number">23</span><h3>整链能效对照</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>在同步会话入口合批执行三层 DF GRU、末端投影和激活，CPU 并行执行 ERB。用相同 NEON 基线独立核验自动策略。</p></div>
+<div><h4>验证结果</h4><p>8、32 路自动协同的单位音频能耗中位数分别下降 26.8% 和 55.0%。18 轮无批次超过 30 ms。仅指该设备的 CPU、GPU、ANE 供电轨。旧投影轮转实验没有节能。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/synchronized.json">能耗汇总</a> · <a href="../../benchmarks/hush_system/README.md#功耗">功耗采集与复核</a></div></footer></article></section><section class="group"><h2>对照、稳定性与资源成本</h2>
+<article class="item" id="item-24" data-number="24" data-status="已验证">
+<div class="top"><span class="number">24</span><h3>静态执行计划与 ONNX Runtime 早期对照</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>在独立目录编译外部测试程序，对同一组权重、特征和音频轮换三种配置。App 和核心库不链接 ONNX Runtime。</p></div>
+<div><h4>验证结果</h4><p>三轮中位数，自研静态计划与 ONNX Runtime 使用 CPUExecutionProvider 时的单路 CPU 时间分别为每秒音频 63.45、103.23 ms，下降 38.5%。8 路分别为 76.36、134.81 ms，三种配置的 18 轮整链均无回退或缺失。结果仅适用于该轮 Hush 实现和测试设备。</p></div></div>
+<footer><span>证据</span><div><a href="industry.html">逐轮对照回放</a> · <a href="studies/apple-capacity.md">官方加速路径</a></div></footer></article>
+<article class="item" id="item-25" data-number="25" data-status="已验证">
+<div class="top"><span class="number">25</span><h3>长时间资源稳定性</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>首轮中止后，分离观测环与音频窗口。保持 12 槽交付、30 ms 预算，观测和完成环各 64 槽。按秒采集物理占用，定期记录热警告。</p></div>
+<div><h4>验证结果</h4><p>首轮并行进行其他硬件跟踪，约 40 分钟后观测溢出中止。修复后独立完成 32 路一小时，11,520,000 帧，106 帧回退，缺失 0，最长连续回退 3 帧，预热后物理占用增加约 1.42 MiB。热状态日志未报告告警。此项覆盖 CPU 主链，未证明所有路由下长期稳定。</p></div></div>
+<footer><span>证据</span><div><a href="../../apps/voiceflow_realtime.mm">长测程序</a> · <a href="../runtime.md#按需实验验收">复跑与验收</a></div></footer></article>
+<article class="item" id="item-26" data-number="26" data-status="有限验证">
+<div class="top"><span class="number">26</span><h3>完整内存分项统计</h3>
+<span class="verdict gold">有限验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>新增 Mach 物理足迹、堆、图形账本、Metal 分配和资源释放后的内存快照。</p></div>
+<div><h4>验证结果</h4><p>32 路 CPU 工作区合计 882,688 字节，NEON 表进程共享 1,228,800 字节。不同统计之间有重叠，驱动缓存未能完全归因。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/regular.json.gz">分项原表</a></div></footer></article>
+<article class="item" id="item-27" data-number="27" data-status="已验证">
+<div class="top"><span class="number">27</span><h3>最差会话与连续回退分析</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>每 100 ms 汇总逐路计数，排尾后单列各路全程 P99、最低增强率和最长连续未增强区间。</p></div>
+<div><h4>验证结果</h4><p>常规 20 秒内最慢一路就绪 P99 为 19.95 ms。注入停顿的完整补算轮次中，合并为 19.33 ms，最慢一路达到 31.56 ms，最长连续回退 10 帧。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/regular.json.gz">动态记录</a></div></footer></article>
+<article class="item" id="item-28" data-number="28" data-status="有限验证">
+<div class="top"><span class="number">28</span><h3>完整音频质量验收</h3>
+<span class="verdict gold">有限验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>用三位真实英文朗读者做 18 种混合，独立识别并核对 57 条转写、波形保真度与 18 道盲听题音轨。</p></div>
+<div><h4>验证结果</h4><p>背景低 6 dB 时混合原声、Hush、主讲保护版词错误率分别为 54.4%、45.2%、49.6%。等音量时仍超过 95%。真人盲听待评分。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/synchronized.json">语音评测摘要</a> · <a href="../../benchmarks/hush_quality/README.md">识别与盲听方法</a> · <a href="listen.html">合成素材对听</a></div></footer></article>
+<article class="item" id="item-29" data-number="29" data-status="已验证">
+<div class="top"><span class="number">29</span><h3>CPU 静态计划容量边界</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>固定 4 个工作线程，后台每 20 ms 到达一批，逐路验收。分 20、30、60、90 秒覆盖 128 至 384 路。</p></div>
+<div><h4>验证结果</h4><p>160 路 90 秒零缺失、零回退。288 路 20 秒刚好达标，320 路最差一路 99.5% 未过线，384 路缺失 12,335 帧。App 动态演示的接纳上限为 32 路。</p></div></div>
+<footer><span>证据</span><div><a href="evidence/gaps/synchronized.json">各档容量统计</a> · <a href="../../benchmarks/hush_system/capacity.py">CPU 容量测试</a> · <a href="studies/overload.md">GPU 驻留路径压力测试</a></div></footer></article>
+<article class="item" id="item-30" data-number="30" data-status="已验证">
+<div class="top"><span class="number">30</span><h3>调度器自身开销</h3>
+<span class="verdict mint">已验证</span></div>
+<div class="detail"><div><h4>如何解决</h4><p>同步空回调与经调度器执行的空回调交替运行，单列预约决策墙钟、进程 CPU 差额、对象与注册开销、稳态 C++ 堆申请。</p></div>
+<div><h4>验证结果</h4><p>9 轮各 100,000 次，单次 CPU 增量中位数 0.05791 µs，决策 0.01749 µs。一条任务注册时新申请 912 字节，稳态观测 0 次 C++ 堆申请。只统计同步调度器，不含模型路由上下文。 模型、GPU 驱动及外部系统库另计。</p></div></div>
+<footer><span>证据</span><div><a href="../../benchmarks/hush_system/scheduler_cost.cpp">调度开销计量程序</a></div></footer></article></section><section class="group"><h2>逐帧排障与路演</h2>
+<p><a href="diagnostics.html">打开同轮六轨诊断</a>。该页把主讲、背景、混合、模型、主讲保护和实际交付放在同一时间轴，逐帧展示候选资格、预计成本、实际执行、切换、复制、队列和进程足迹。这里可听见回退位置，未选路径只显示预测值。</p>
+<p>同一轮 8 秒、800 个交付位置，四条投影路径各 200 次、切换 799 次。注入两次停顿，787 帧按时增强，13 帧回退，零缺失。点击「下次停顿」或「下次回退」，可在同一位置切换六条音轨。</p>
+<p>在原生动态调度页可改变请求路数、后台到达频率和访存压力。访存按钮启动独立的 64 MiB 工作集读写，实际切换仍依据测得的吞吐变化。设备次数是软件执行记录，无法据此得出系统实时利用率。投影切换沿用主机状态，没有把无状态投影的切换画成循环状态迁移。</p></section><section class="group"><h2>复核与限制</h2>
+<ul><li><a href="diagnostics.html">六轨诊断页</a>内嵌 800 个帧位及对应 PCM。<a href="../../tests/test_replay_pages.py">回放测试</a>逐样本检查实际交付，并验证修改音频后能否检出异常。</li><li>两组留出输入使用不同说话人组合、混音与压力种子。固定路径实测来自相同输入的不同运行。切换成本、时钟抖动与温度变化会影响配对差异。随包提供<a href="../../benchmarks/hush_quality/corpus.json">公开语料来源和散列</a>，不含真人音轨。</li><li><a href="../runtime.md#按需实验验收">按需实验验收</a>说明如何重新采集数据，并使用<a href="../../tests/run_acceptance.py">验收脚本</a>检查指定实验。复测时请记录代码版本、设备和负载条件，单独报告新结果。主工程没有 ONNX Runtime 依赖。</li></ul></section></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const cards=Array.from(document.querySelectorAll('article.item'));
+const groups=Array.from(document.querySelectorAll('section.group'));
+const filters=Array.from(document.querySelectorAll('#filters button'));
+const normalize=s=>s.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g,' ').trim();
+const texts=cards.map(c=>normalize(c.innerText+' '+Array.from(c.querySelectorAll('a'),a=>a.getAttribute('href')).join(' ')));
+let statusFilter='';
+function filter(){
+ const query=normalize($('search').value),terms=query.split(' ').filter(Boolean);
+ let visible=0;
+ cards.forEach((c,i)=>{
+  const found=(!statusFilter||c.dataset.status===statusFilter)&&terms.every(t=>texts[i].includes(t));
+  c.hidden=!found;
+  if(found)visible++;
+ });
+ for(const section of groups){
+  const items=section.querySelectorAll('article');
+  section.hidden=items.length?!section.querySelector('article:not([hidden])'):!!(statusFilter||query);
+ }
+ for(const b of filters)b.setAttribute('aria-pressed',String(statusFilter===b.dataset.status));
+ $('count').textContent='显示 '+visible+' / '+cards.length+' 项';
+ $('empty').hidden=visible!==0;$('print').disabled=!visible;
+}
+for(const b of filters)b.onclick=()=>{statusFilter=b.dataset.status;filter()};
+$('search').oninput=filter;
+$('clear').onclick=()=>{$('search').value='';statusFilter='';filter();$('search').focus()};
+$('print').onclick=()=>window.print();
+filter();
+</script>
+</body></html>

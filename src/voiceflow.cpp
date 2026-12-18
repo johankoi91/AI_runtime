@@ -1,4 +1,5 @@
 #include "runtime/voiceflow_stream.h"
+#include "runtime/device_scheduler.h"
 
 #include <algorithm>
 #include <cmath>
@@ -44,11 +45,13 @@ struct Ring {
 struct Source {
   Key key{};
   Time enqueued{};
+  std::optional<Time> deadline;
   std::size_t valid = 0, depth = 0;
 };
 
 struct Input : Source {
   PCM samples{};
+  std::optional<Time> expiration;
   bool finish = false;
 };
 
@@ -84,6 +87,8 @@ struct StreamSession::Impl {
   const std::uint64_t id;
   Chain nodes;
   Delays delayed{};
+  std::chrono::milliseconds delay{};
+  bool can_prune = false, repair_pending = false;
   std::array<Source, max_pipeline_nodes> pending{};
   ComputeScheduler& scheduler;
   const Backend& cpu;
@@ -102,11 +107,14 @@ struct StreamSession::Impl {
   std::thread worker;
 
   Impl(std::uint64_t stream, Chain processors, ComputeScheduler& jobs, const Backend& host,
-       const Backend& gpu, std::string key, std::size_t capacity, std::uint64_t first_sample)
+       const Backend& gpu, std::string key, std::size_t capacity, std::uint64_t first_sample, std::size_t completions)
       : id(stream), nodes(std::move(processors)), scheduler(jobs), cpu(host), metal(gpu),
-        signature(std::move(key)), input(checked_size(capacity)), output(capacity) {
+        signature(std::move(key)), input(checked_size(capacity)), output(checked_size(completions?completions:capacity)) {
     next = first_sample;
-    inspect_chain(nodes, &delayed);
+    delay = hop_period * static_cast<int>(inspect_chain(nodes, &delayed).delay_steps);
+    // A downstream stateful processor might need every unpruned output.
+    can_prune = delayed[0] && std::all_of(nodes.begin() + 1, nodes.end(),
+        [](const auto& node) { return dynamic_cast<const Gain*>(node.get()) != nullptr; });
     for (auto& node : nodes) node->prepare();
     worker = std::thread([this] { run(); });
   }
@@ -131,13 +139,27 @@ struct StreamSession::Impl {
 
   // A normal step starts at node 0. A drain starts at the next processor
   // holding real input and feeds its final output through the suffix only.
-  Result advance(const Input& block, std::size_t first) {
+  Result advance(const Input& block, std::size_t first, bool next_queued) {
     Result result;
     result.samples = block.samples;
+    // In steady state this invocation publishes an older step. During
+    // warm-up reserve the same cadence for the remaining delayed nodes.
+    auto deadline = block.deadline;
+    if (deadline) *deadline -= delay;
+    if (block.finish) {
+      // No further input. The most downstream buffered source is due first.
+      for (auto i = nodes.size(); i > first; --i) {
+        if (pending[i - 1].valid) {
+          deadline = pending[i - 1].deadline;
+          break;
+        }
+      }
+    }
     result.route = scheduler.submit(id, signature, [&](ComputePath path) {
 #ifdef __OBJC__
       @autoreleasepool {
 #endif
+        DeviceDeadline budget_scope(deadline);
         result.started = Clock::now();
         const Backend& backend = path == ComputePath::CPU ? cpu : metal;
         pool.reset();
@@ -150,8 +172,26 @@ struct StreamSession::Impl {
           ++i;
         }
         for (; i < nodes.size() && source.valid; ++i) {
-          nodes[i]->process(result.samples, backend, pool);
+          // Input N emits N-1. Omitting its synthesis also invalidates the
+          // overlap used to emit N, so N itself must already be past due.
+          // Require N+1 to be queued: never wait for a future repair hop.
+          if (!i && can_prune && next_queued && block.valid == hop && pending[0].valid &&
+              block.expiration && *block.expiration < result.started &&
+              nodes[0]->advance_expired(block.samples, backend)) {
+            result.state_only = true;
+            repair_pending = true;
+          } else {
+            nodes[i]->process(result.samples, backend, pool);
+            if (!i && repair_pending) {
+              result.window_repaired = true;
+              repair_pending = false;
+            }
+          }
           if (delayed[i]) std::swap(source, pending[i]);
+          if (result.state_only || result.window_repaired) {
+            result.samples.fill(0.f);
+            break;
+          }
         }
         if (source.valid) {
           result.key = source.key;
@@ -166,7 +206,7 @@ struct StreamSession::Impl {
 #ifdef __OBJC__
       }
 #endif
-    }).get();
+    }, deadline, false, [&result] { return !result.state_only && !result.window_repaired; }).get();
     return result;
   }
 
@@ -179,6 +219,7 @@ struct StreamSession::Impl {
       changed.wait(lock, [&] { return stopping || (!failure && input.count); });
       if (stopping) return;
       auto block = input.pop();
+      const bool next_queued = input.count && !input.slots[input.head].finish;
       counters.active = true;
       lock.unlock();
       std::exception_ptr error;
@@ -186,16 +227,19 @@ struct StreamSession::Impl {
         if (working_epoch != block.key.epoch) {
           for (auto& n : nodes) n->reset();
           pending.fill({});
+          repair_pending = false;
           working_epoch = block.key.epoch;
         }
         // One flush marker drains a finite chain in upstream-to-downstream
         // order. A short stream may fill a later node only during this loop.
         for (std::size_t first = 0; first < nodes.size(); ++first) {
           if (block.finish && !pending[first].valid) continue;
-          auto result = advance(block, first);
+          auto result = advance(block, first, next_queued);
           lock.lock();
           if (stopping || block.key.epoch != epoch) break;
           if (result.valid) {
+            counters.state_only += result.state_only;
+            counters.window_repairs += result.window_repaired;
             if (output.count == output.slots.size()) {
               output.pop();
               ++counters.output_full;
@@ -226,12 +270,13 @@ struct StreamSession::Impl {
 
 StreamSession::StreamSession(std::uint64_t id, Chain nodes, ComputeScheduler& jobs,
                              const Backend& cpu, const Backend& metal, std::string key,
-                             std::size_t capacity, std::uint64_t first_sample)
+                             std::size_t capacity, std::uint64_t first_sample, std::size_t completions)
     : impl_(std::make_unique<Impl>(id, std::move(nodes), jobs, cpu, metal,
-                                   std::move(key), capacity, first_sample)) {}
+                                   std::move(key), capacity, first_sample, completions)) {}
 StreamSession::~StreamSession() = default;
 
-Push StreamSession::submit(AudioBlock block) {
+Push StreamSession::submit(AudioBlock block, std::optional<Time> first_deadline,
+                           std::optional<Time> expiration) {
   auto& s = *impl_;
   if (block.format.channels != 1 || block.format.sample_rate != 16000)
     throw std::invalid_argument("expected 16kHz mono float PCM");
@@ -246,14 +291,26 @@ Push StreamSession::submit(AudioBlock block) {
     ++s.counters.input_full;
     return Push::Full;
   }
+  // Validate the entire submission before enqueuing any prefix. The same
+  // samples may be delivered as aligned raw audio when a result is late.
+  for (float v : block.samples)
+    if (!std::isfinite(v)) throw std::invalid_argument("non-finite PCM");
   while (!block.samples.empty()) {
-    if (!s.partial.valid) s.partial.key = {s.id, s.epoch, s.next};
+    if (!s.partial.valid) {
+      s.partial.key = {s.id, s.epoch, s.next};
+      s.partial.deadline = first_deadline;
+      s.partial.expiration = expiration;
+    }
     const auto count = std::min(hop - s.partial.valid, block.samples.size());
     std::copy_n(block.samples.begin(), count, s.partial.samples.begin() + s.partial.valid);
     s.partial.valid += count;
     s.next += count;
     block.samples = block.samples.subspan(count);
-    if (s.partial.valid == hop) s.enqueue(s.partial);
+    if (s.partial.valid == hop) {
+      s.enqueue(s.partial);
+      if (first_deadline) *first_deadline += hop_period;
+      if (expiration) *expiration += hop_period;
+    }
   }
   lock.unlock();
   s.changed.notify_one();
@@ -314,7 +371,8 @@ Statistics StreamSession::stats() const {
 }
 
 Delivery deliver(Key expected, Time deadline, const Result* output, const PCM* raw) {
-  if (output && output->key == expected && output->ready <= deadline)
+  if (output && !output->state_only && !output->window_repaired &&
+      output->key == expected && output->ready <= deadline)
     return {Outcome::Enhanced, output->samples};
   if (raw) return {Outcome::Fallback, *raw};
   return {};

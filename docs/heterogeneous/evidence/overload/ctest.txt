@@ -1,0 +1,50 @@
+Internal ctest changing into directory: /Users/johankoi/Documents/VoiceFlow-1.4/overload/build
+Test project /Users/johankoi/Documents/VoiceFlow-1.4/overload/build
+      Start  1: voice_runtime_tests
+ 1/22 Test  #1: voice_runtime_tests ..............   Passed    0.46 sec
+      Start  2: compute_scheduler_tests
+ 2/22 Test  #2: compute_scheduler_tests ..........   Passed    0.36 sec
+      Start  3: voiceflow_example
+ 3/22 Test  #3: voiceflow_example ................   Passed    0.48 sec
+      Start  4: device_scheduler_tests
+ 4/22 Test  #4: device_scheduler_tests ...........   Passed    0.32 sec
+      Start  5: voiceflow_rtc_tests
+ 5/22 Test  #5: voiceflow_rtc_tests ..............   Passed    0.32 sec
+      Start  6: mini_runtime_tests
+ 6/22 Test  #6: mini_runtime_tests ...............   Passed    0.46 sec
+      Start  7: voiceflow_capture_tests
+ 7/22 Test  #7: voiceflow_capture_tests ..........   Passed    0.33 sec
+      Start  8: hush_ops_tests
+ 8/22 Test  #8: hush_ops_tests ...................   Passed    0.32 sec
+      Start  9: hush_stream
+ 9/22 Test  #9: hush_stream ......................   Passed    0.53 sec
+      Start 10: hush_df_metal_tests
+10/22 Test #10: hush_df_metal_tests ..............   Passed    0.55 sec
+      Start 11: graph_partition_tests
+11/22 Test #11: graph_partition_tests ............   Passed    0.40 sec
+      Start 12: hush_topology_tests
+12/22 Test #12: hush_topology_tests ..............   Passed    0.47 sec
+      Start 13: hush_overload_tests
+13/22 Test #13: hush_overload_tests ..............   Passed    0.44 sec
+      Start 14: hush_residency_tests
+14/22 Test #14: hush_residency_tests .............   Passed    1.66 sec
+      Start 15: hush_cooperation_runtime
+15/22 Test #15: hush_cooperation_runtime .........   Passed    1.00 sec
+      Start 16: hush_cooperation_tests
+16/22 Test #16: hush_cooperation_tests ...........   Passed    0.78 sec
+      Start 17: hush_runtime_tests
+17/22 Test #17: hush_runtime_tests ...............   Passed    0.62 sec
+      Start 18: hush_plan_tests
+18/22 Test #18: hush_plan_tests ..................   Passed    9.81 sec
+      Start 19: voiceflow_gru_tests
+19/22 Test #19: voiceflow_gru_tests ..............   Passed    5.30 sec
+      Start 20: voiceflow_slice_equivalence
+20/22 Test #20: voiceflow_slice_equivalence ......   Passed    5.70 sec
+      Start 21: voiceflow_tests
+21/22 Test #21: voiceflow_tests ..................   Passed    2.86 sec
+      Start 22: hush_memory_tests
+22/22 Test #22: hush_memory_tests ................   Passed   10.07 sec
+
+100% tests passed, 0 tests failed out of 22
+
+Total Test time (real) =  43.25 sec

@@ -1,0 +1,1247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data: blob:;media-src data: blob:;font-src data:;frame-src about:;connect-src 'none';object-src 'none';base-uri 'none';form-action 'none'">
+<title>声流 Runtime · 实时语音推理</title>
+<style>
+:root{--ink:#edf5ff;--muted:#acc1d7;--mint:#71e6bf;--sky:#90bdff;--gold:#ffbe70;--bg:#08121e;--panel:#101f30;--rail:#1c3349;--line:#2b4258;--active:#143d39;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}button{font:inherit;cursor:pointer;color:inherit;border:0;background:none;min-height:44px;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.6}
+button:not(:disabled):active{opacity:.77}
+button:focus-visible,summary:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+h1,h2,p,dl,dd{margin:0}h1{font-size:clamp(30px,3.25vw,50px);letter-spacing:-.035em;line-height:1.25;font-weight:650;text-wrap:balance}
+h2{font-size:19px;font-weight:600}p,dt,small{color:var(--muted)}
+small{font-size:14px}strong,em{font-style:normal;color:var(--mint)}
+.wrap{width:min(1360px,92%);margin:auto}
+.flex,header .wrap,nav,.tabs,.row,.controls{display:flex;align-items:center;gap:12px}
+.row,header .wrap,.controls{justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);background:#0b1725}
+header .wrap{min-height:76px}
+.brand{font-weight:650;font-size:21px;letter-spacing:-.03em;white-space:nowrap}
+.brand svg{width:42px;color:var(--mint)}
+nav{gap:clamp(4px,1.25vw,23px);font-size:15px;color:var(--muted)}
+nav button{padding:0 6px;border-bottom:2px solid transparent;min-height:54px;white-space:nowrap;font-weight:550}
+nav button[aria-pressed=true]{color:var(--mint);border-color:currentColor}
+nav button:hover{color:var(--ink)}
+#tab-live{border:1px solid #49776e;border-radius:9px;min-height:44px;padding:0 16px;color:var(--mint)}
+#tab-live[aria-pressed=true],#tab-live:hover{background:var(--active)}
+.device{display:inline-flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);letter-spacing:.02em}
+.device::before{content:'';border:2px solid var(--sky);border-radius:2px;width:8px;height:8px}
+main{padding:clamp(24px,4vh,55px) 0 36px}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.hero p{margin-top:10px}.hero h1{margin-top:10px}
+.primary{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:10px;background:var(--mint);color:#082821;padding:12px 21px;font-size:16px;font-weight:650}
+.primary:hover:not(:disabled){background:#a1f5d5}.primary svg{width:18px}
+.controls{margin-bottom:16px;gap:12px}
+.tabs{padding:4px;gap:4px;background:#0d1b2b;border:1px solid var(--line);border-radius:12px}
+.tabs button{padding:0 19px;background:transparent;border:1px solid transparent;color:var(--muted);border-radius:8px;font-weight:550}
+.tabs button[aria-pressed=true]{color:var(--mint);border-color:#387664;background:var(--active)}
+.tabs button:not(:disabled):hover{color:var(--ink);border-color:var(--sky)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.board{display:grid;grid-template-columns:minmax(0,1.87fr) minmax(320px,1fr);overflow:hidden}
+.plot,.ledger,.bench{padding:clamp(20px,2vw,32px);min-width:0}
+.plot{border-right:1px solid var(--line)}
+.legend{display:flex;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.legend span::before{content:'';display:inline-block;width:17px;border-top:2px dashed currentColor;vertical-align:middle;margin-right:6px}
+.gold,.warn{color:var(--gold)}.blue{color:var(--sky)}
+select{background:var(--bg);border:1px solid #536c84;min-height:44px;border-radius:9px;color:var(--ink);padding:0 10px;font:inherit}
+.ledger{background:linear-gradient(150deg,#132c39 0,#102132 70%)}
+.badge{display:inline-block;font-size:14px;padding:4px 10px;border-radius:6px;color:var(--mint);background:#17443d}
+.badge.warn{color:var(--gold);background:#483524}
+.number{font:600 clamp(36px,3.75vw,61px)/1.3 var(--mono);letter-spacing:-.06em;color:var(--mint)}
+.ledger dl{margin-top:18px}.ledger dl>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+dd{font:550 16px var(--mono)}
+.notes{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.notes button,.link{color:var(--sky);font-size:15px;padding:0}
+.notes button:hover,.link:hover{text-decoration:underline}
+details{margin-top:10px;border-top:1px solid var(--line)}summary{cursor:pointer;color:var(--muted);font-size:14px;padding:12px 0;min-height:44px}
+details p{font-size:14px;max-width:90ch}
+.track{height:11px;background:var(--rail);border-radius:8px;overflow:hidden}.track i{display:block;height:100%;width:0;background:var(--mint);border-radius:inherit}
+#embedded{display:block;width:100%;border:0;height:calc(100dvh - var(--header,77px));background:var(--bg);min-height:270px}
+#live{width:min(970px,92%)}
+.bench{margin-top:24px}.bench .track{margin:20px 0}.bench .controls{margin:0 0 25px}
+.livegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding-top:22px;border-top:1px solid var(--line)}
+.livegrid dd{font-size:clamp(20px,2vw,30px);margin-top:6px}
+#live-status{margin:16px 0}
+#live .device{margin-bottom:12px}
+#live-slices{margin-top:20px}
+#live-cancel{border:1px solid #7e8fa1;border-radius:8px;padding:8px 16px}
+@media(max-width:1000px){.wrap{width:94%}.board{grid-template-columns:minmax(0,1.55fr) minmax(294px,1fr)}.plot,.ledger{padding:18px}.legend{gap:9px}nav{gap:6px}header .wrap{gap:5px}.hero{margin-bottom:20px}}
+@media(max-width:820px){.board{grid-template-columns:1fr}.plot{border-right:0;border-bottom:1px solid var(--line)}.ledger dl{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}.brand{font-size:18px}.brand svg{width:32px}header .wrap{justify-content:center;padding:8px 0;gap:3px 14px}nav button{min-height:44px;font-size:14px}.tabs button{padding:0 14px}.hero p{font-size:15px}.legend{font-size:12px}.hero .primary{padding:8px 14px}.livegrid{grid-template-columns:1fr 1fr}.notes{gap:0}}
+@media(max-width:610px){header .wrap{display:block}.brand{justify-content:center;padding:5px 0}nav{justify-content:center;gap:4px;flex-wrap:wrap}nav button,#tab-live{font-size:13px;padding:0 6px}nav button{min-height:44px}.wrap{width:92%}.tabs button{font-size:14px;padding:0 12px}.ledger dl{display:block}.row{gap:6px}.plot h2{width:100%}.hero{gap:12px}.livegrid{gap:18px 12px}.bench{padding:16px}.livegrid dt{font-size:14px}.livegrid dd{font-size:18px}.notes .flex{gap:18px}.controls{gap:8px}h1{font-size:29px}.hero p{font-size:14px}.panel{border-radius:14px}main{padding-top:20px}}
+@media(max-width:440px){.tabs button{padding:0 9px}.controls .tabs button{flex:auto}.controls .tabs:last-child{flex:1}nav button,#tab-live{flex:1;padding:0 3px;font-size:12px}.brand{font-size:17px}.brand svg{width:28px}.device{font-size:13px}}
+@media(max-width:610px){
+  header .wrap{position:relative}.brand{min-height:44px}
+  nav{margin-top:6px}nav button{flex:1;padding:0 2px;font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference){button,.track i{transition:background-color .15s,color .15s,border-color .15s,width .2s}}
+#mic .hero{margin-bottom:16px}#mic h1{font-size:clamp(27px,3vw,42px)}
+#mic-device{max-width:100%;overflow-wrap:anywhere}
+#mic .plot canvas{width:100%;display:block;height:clamp(64px,10vh,106px);border-radius:7px;background:var(--bg);margin:8px 0 16px}
+#mic .plot #mic-delays{height:clamp(94px,13vh,132px);margin-bottom:4px}
+#mic .plot h2{font-size:16px}
+#mic-status{margin:10px 0 16px;overflow-wrap:anywhere}
+#mic .ledger dl{margin-top:12px}
+#mic .ledger .number{font-size:clamp(32px,3.5vw,50px);margin-top:16px}
+#mic-stop{background:#ffb398;color:#361a13}
+#mic-warning{color:var(--gold);font-size:15px;margin:10px 0}
+#mic-playback{padding:16px 20px;margin-top:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#mic-playback .flex{flex-wrap:wrap;gap:8px}
+#mic-playback button{border:1px solid #5b768f;border-radius:9px;padding:8px 16px}
+#mic-playback button[aria-pressed=true]{background:var(--active);border-color:var(--mint);color:var(--mint)}
+#mic-playback button:hover{border-color:var(--sky)}
+#mic-hint{font-size:14px;margin-top:12px}#mic-level{font:14px var(--mono);color:var(--sky)}
+#mic-meter{width:100%;height:7px;background:var(--rail);overflow:hidden;border-radius:4px;margin-top:14px}
+#mic-meter i{display:block;height:100%;background:var(--sky);width:0}
+#mic .ledger dd{font-size:15px}
+@media(max-width:880px){header .wrap{justify-content:center;gap:6px 12px}}
+@media(max-width:610px){
+  #tab-live{padding:0 9px}
+  #live-loads{flex-wrap:wrap}
+  #mic-playback button{padding:8px 10px;font-size:14px}
+  #mic .ledger dl{display:block}
+  #mic .ledger .number{margin-top:6px}
+}
+@media(max-width:340px){.brand{font-size:15px;gap:5px}.brand svg{width:23px}#tab-live{padding:0 6px}}
+@media(min-width:611px) and (max-width:1180px){header .wrap{flex-wrap:wrap;justify-content:center;padding-block:8px;gap:4px}header nav{flex-wrap:wrap;gap:4px;justify-content:center}header nav button{min-height:44px}}
+#elastic .hero{margin-bottom:17px}
+#elastic h1{font-size:clamp(27px,3vw,43px)}
+#elastic .hero p{max-width:68ch}
+#elastic .controls{gap:10px;margin:12px 0}
+#elastic .flex{flex-wrap:wrap;gap:8px}
+#elastic-controls label{font-size:15px;color:var(--muted)}
+#elastic-projection{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+#elastic-projection h3{font-size:16px;margin:0}
+#projection-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;margin:10px 0}
+#projection-stats dt{font-size:13px}
+#projection-stats dd{font:600 17px/1.5 var(--mono);color:var(--mint)}
+#projection-note{font-size:14px}
+@media(max-width:550px){#projection-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#elastic .subbutton{border:1px solid #49647c;border-radius:9px;padding:7px 15px;color:var(--ink)}
+#elastic .subbutton:hover:not(:disabled){border-color:var(--mint)}
+#elastic-stop{color:var(--gold)!important}
+#elastic-status{margin:10px 0;font-size:14px}
+#elastic .device[data-live=true]{color:var(--mint)}
+#elastic .device[data-live=true]::before{border-color:var(--mint);border-radius:50%;background:var(--mint)}
+#elastic .board{grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr)}
+#elastic .plot,#elastic .ledger{padding:clamp(17px,1.75vw,26px)}
+#elastic .plot .row{gap:8px}
+.elastic-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:14px 0 18px}
+.elastic-kpis dt{font-size:14px}
+.elastic-kpis dd{font:600 clamp(23px,2vw,34px)/1.35 var(--mono);letter-spacing:-.04em}
+#elastic-chart{width:100%;display:block;height:clamp(200px,29vh,310px);margin:12px 0 0}
+#elastic-legend span::before{border-top-style:solid}
+#elastic-legend .gold::before{border-top-style:dashed}
+#elastic .transport{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+#elastic-seek{width:100%;height:44px;accent-color:var(--mint);margin:0;cursor:pointer}
+#elastic-seek:focus-visible{outline:2px solid var(--sky)}
+#elastic-time{font:14px var(--mono)}
+#elastic .ledger dl{margin-top:10px}
+#elastic .ledger dl>div{padding:5px 0;flex-wrap:wrap;gap:4px 8px}
+#elastic .ledger dt,#elastic .ledger dd{font-size:14px}
+#elastic .ledger dd{margin-left:auto}
+#elastic #elastic-health{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+#elastic #elastic-health div{display:block}
+#elastic #elastic-health dt{font-size:13px}
+#elastic #elastic-health dd{margin-top:3px;overflow-wrap:anywhere;color:var(--mint)}
+#elastic #elastic-health dd.warn{color:var(--gold)}
+#elastic-events{max-height:182px;overflow:auto;scrollbar-width:thin;padding:3px;display:grid;gap:4px}
+#elastic-events button{display:flex;align-items:baseline;text-align:left;gap:12px;font-size:14px;line-height:1.5;padding:9px 8px;border-radius:7px;background:#0a1b2a}
+#elastic-events button:hover:not(:disabled),#elastic-events button[aria-current=true]{background:var(--active)}
+#elastic-events time{font:13px var(--mono);white-space:nowrap;color:var(--mint)}
+#elastic-events button:disabled{opacity:1}
+#elastic-decision{margin:9px 0;font-size:15px;color:var(--muted)}
+#elastic .ledger h3{font-size:15px;margin:14px 0 8px}
+#elastic label{color:var(--muted);font-size:15px}
+@media(max-width:1120px) and (min-width:611px){header .wrap{justify-content:center;gap:8px;flex-wrap:wrap;padding:7px 0}header nav{gap:4px;flex-wrap:wrap;justify-content:center}}
+@media(max-width:880px){#elastic .board{grid-template-columns:1fr}#elastic .plot{border:0;border-bottom:1px solid var(--line)}}
+@media(max-width:610px){
+  header nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 4px}
+  #elastic .elastic-kpis{grid-template-columns:1fr 1fr;gap:8px 18px}
+  #elastic .transport{gap:6px}#elastic-time{font-size:12px}#elastic .subbutton{padding:7px 10px;font-size:14px}
+  #elastic .hero{margin-bottom:8px}#elastic .tabs button{padding:0 8px}
+  #elastic-chart{height:210px}#elastic .plot,#elastic .ledger{padding:14px}
+}
+#monitor{--violet:#c6aaff;padding-top:clamp(16px,2.9vh,32px)}
+#monitor .hero{align-items:center;margin-bottom:14px}
+#monitor h1{font-size:clamp(27px,3vw,43px);margin-top:5px}
+#monitor .hero p{margin-top:6px;font-size:15px}
+#monitor-device,#monitor-status,#monitor-path{max-width:100%;overflow-wrap:anywhere}
+#monitor-actions{gap:18px;flex-wrap:wrap}
+#monitor-actions label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+#monitor-output{font-size:14px}
+#monitor-audio-status{font-size:14px;overflow-wrap:anywhere;margin:-5px 0 14px;color:var(--sky)}
+#monitor-audio-status.warn{color:var(--gold)}
+#monitor-seconds{font:600 20px var(--mono);color:var(--muted)}
+#monitor-actions button{min-width:140px}
+#monitor-stop{background:#ffbd9e;color:#391a10}
+#monitor-status{font-size:14px;color:var(--muted);margin:0 0 14px}
+body[data-monitor-state=error] #monitor-status{color:var(--gold)}
+#monitor .board{grid-template-columns:minmax(0,1.87fr) minmax(344px,1fr)}
+#monitor .plot,#monitor .ledger{padding:clamp(16px,1.8vw,26px)}
+#monitor .row{gap:8px}
+#monitor .plot h2,#monitor .ledger h2{font-size:17px;width:auto}
+#monitor button:not(:disabled):active{opacity:.72}
+#monitor-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 6px}
+#monitor-track button{padding:5px 4px}
+#monitor-track-note{font-size:14px;min-height:24px;margin-bottom:12px}
+.monitor-scope{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;border:1px solid var(--line);background:#091726;border-radius:12px;overflow:hidden}
+.monitor-names{display:grid;grid-template-rows:repeat(3,1fr);font-size:14px}
+.monitor-names span{display:flex;align-items:center;gap:8px;padding:0 14px;border-left:3px solid transparent}
+.monitor-names span.current{border-color:currentColor;background:#ffffff06;font-weight:650}
+.monitor-names span:nth-child(2){color:var(--violet)}
+.monitor-names span:last-child{color:var(--mint)}
+.monitor-names span+span{border-top:1px solid var(--line)}
+#monitor-waves{width:100%;display:block;height:clamp(194px,29vh,313px)}
+#monitor-placeholder{position:absolute;left:55%;top:50%;transform:translate(-50%,-50%);background:#091726;color:var(--muted);padding:2px 10px;text-align:center;font-size:14px;white-space:nowrap}
+.monitor-mix{margin-top:18px}
+#monitor-db-value{color:var(--mint);font:600 20px var(--mono);letter-spacing:-.04em}
+#monitor-db{accent-color:var(--mint);margin:0;min-width:0;width:100%;height:44px;cursor:pointer}
+#monitor-db:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
+#monitor-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#monitor-presets button,#monitor-mute{font-size:14px;padding:6px 10px;border:1px solid #49647c;border-radius:9px;color:var(--muted)}
+#monitor-presets button[aria-pressed=true],#monitor-mute[aria-pressed=true]{background:var(--active);color:var(--mint);border-color:#428476}
+#monitor-presets button:hover,#monitor-mute:hover{color:var(--ink);border-color:var(--sky)}
+#monitor .ledger .number{font-size:clamp(34px,3.5vw,52px);margin:6px 0 0}
+#monitor .ledger dl{margin:10px 0 0}
+#monitor .ledger dl>div{padding:6px 0}
+#monitor .ledger dt,#monitor .ledger dd{font-size:14px}
+#monitor .ledger dd{text-align:right}
+#monitor .monitor-path-title{margin-top:16px;padding-top:13px;border-top:1px solid var(--line)}
+#monitor .ledger #monitor-routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
+#monitor .ledger #monitor-routes>div{display:block;border:0}
+#monitor-routes dd{font-size:18px!important;text-align:left!important;margin-top:2px;color:var(--mint)}
+#monitor-path{color:var(--sky);font-weight:600}
+#monitor .notes{align-items:baseline;font-size:14px}
+@media(min-width:1181px) and (max-width:1320px){header nav{gap:6px}header nav button{padding-inline:5px}}
+@media(max-width:880px){
+ #monitor .board{grid-template-columns:1fr}
+ #monitor .plot{border:0;border-bottom:1px solid var(--line)}
+ #monitor .ledger dl{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+}
+@media(max-width:600px){
+ #monitor .hero{gap:12px}#monitor-actions{justify-content:space-between;width:100%}
+ #monitor-actions label{width:100%;justify-content:space-between}
+ #monitor .plot,#monitor .ledger{padding:14px}#monitor .ledger dl{display:block}
+ #monitor-track button{font-size:13px;padding:4px 1px}
+ .monitor-names span{padding:0 7px;font-size:12px}
+ #monitor-presets{gap:5px}#monitor-presets button{padding-inline:0;font-size:13px}
+ #monitor-db-value{font-size:17px}#monitor-mute{padding-inline:8px}
+ #monitor-placeholder{font-size:12px;left:61%}
+ #monitor .plot h2,#monitor .ledger h2{font-size:16px}
+ #monitor .notes .flex{flex-wrap:wrap}
+}
+@media(max-width:375px){#monitor-presets{grid-template-columns:repeat(3,minmax(0,1fr))}#monitor-track{gap:1px;padding:3px}}
+</style>
+</head>
+<body data-live-state="idle" data-mic-state="idle" data-elastic-state="replay" data-monitor-state="idle">
+<header><div class="wrap">
+<div class="flex brand"><svg viewBox="0 0 44 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M2 16v4m8-11v18m8-24v30m8-22v14m8-18v22m8-14v6"/></svg>声流 Runtime</div>
+<nav aria-label="演示章节">
+<button id="tab-monitor" hidden data-tab="monitor" aria-pressed="false">实时增强</button>
+<button id="tab-elastic" data-tab="elastic" aria-pressed="true">动态调度</button>
+<button id="tab-routes" data-tab="routes" aria-pressed="false">异构选路</button>
+<button id="tab-diagnostics" data-tab="diagnostics" aria-pressed="false">逐帧诊断</button>
+<button id="tab-industry" data-tab="industry" aria-pressed="false">M5 Pro 实测</button>
+<button id="tab-mic" hidden data-tab="mic" aria-pressed="false">麦克风</button>
+<button id="tab-live" hidden data-tab="live" aria-pressed="false">本机实测</button>
+</nav>
+</div></header>
+<main id="monitor" class="wrap" hidden>
+<div id="monitor-console">
+<div class="hero">
+<div><div class="device" id="monitor-device">本机推理</div>
+<h1>实时语音增强</h1>
+<p>两段内置合成语音循环混合。调节背景人声，在同一位置切换三条音轨。</p></div>
+<div id="monitor-actions" class="flex">
+<label for="monitor-output">播放输出<select id="monitor-output"><option value="auto" selected>自动选择</option><option value="web">Web Audio</option></select></label>
+<span id="monitor-seconds" aria-label="设备播放时长">— 秒</span>
+<button class="primary" id="monitor-start"><svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2L16 9 4 16Z"/></svg>开始播放</button>
+<button class="primary" id="monitor-stop" hidden><svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2"/></svg>停止播放</button>
+</div>
+</div>
+<p id="monitor-status" role="status">点击开始播放，声音从当前输出设备播放。离开本页会停止播放。</p>
+<p id="monitor-audio-status" hidden></p>
+<div class="panel board">
+<section class="plot">
+<div class="row"><h2>切换试听</h2><small id="monitor-scale">最近 5 秒，三轨同尺度</small></div>
+<div id="monitor-track" class="tabs" role="group" aria-label="试听音轨" aria-describedby="monitor-track-note">
+<button value="0" aria-pressed="false">混合原声</button>
+<button value="1" aria-pressed="true">Hush 增强</button>
+<button value="2" aria-pressed="false">实际交付</button>
+</div>
+<p id="monitor-track-note">直接听 Hush 模型的输出，超时处播放静音。</p>
+<div class="monitor-scope">
+<div class="monitor-names" aria-hidden="true"><span class="blue">混合原声</span><span class="current">Hush 增强</span><span>实际交付</span></div>
+<canvas id="monitor-waves" role="img" aria-label="混合原声、Hush 增强和实际交付的同步波形"></canvas>
+<span id="monitor-placeholder">开始播放后显示波形</span>
+</div>
+<div class="monitor-mix">
+<div class="row">
+<div class="flex"><h2><label for="monitor-db">背景相对主讲</label></h2><output id="monitor-db-value" for="monitor-db">−18 dB</output></div>
+<button id="monitor-mute" aria-pressed="false">背景静音</button>
+</div>
+<input type="range" id="monitor-db" min="-30" max="0" step="1" value="-18" aria-describedby="monitor-mix-note">
+<div id="monitor-presets" role="group" aria-label="背景相对主讲的预设音量">
+<button value="-24" aria-pressed="false">−24 dB</button><button value="-18" aria-pressed="true">−18 dB</button><button value="-12" aria-pressed="false">−12 dB</button><button value="-6" aria-pressed="false">−6 dB</button><button value="0" aria-pressed="false">0 dB</button>
+</div>
+<p id="monitor-mix-note" class="caption" style="margin-top:9px;font-size:14px">数值越接近 0 dB，背景人声越响。静音只关闭背景。</p>
+</div>
+</section>
+<aside class="ledger">
+<div class="row"><h2>实时交付</h2><span class="badge" id="monitor-phase">待播放</span></div>
+<div class="number" id="monitor-frames">—</div><small>累计交付帧数</small>
+<dl>
+<div><dt>就绪 P99（近 5 秒）</dt><dd id="monitor-p99">—</dd></div>
+<div><dt>按时增强</dt><dd id="monitor-enhanced">—</dd></div>
+<div><dt>原声回退</dt><dd id="monitor-fallback">—</dd></div>
+<div><dt>缺失</dt><dd id="monitor-missing">—</dd></div>
+<div><dt id="monitor-clock-label">设备已播放</dt><dd id="monitor-played">—</dd></div>
+<div><dt id="monitor-buffer-label">设备与队列缓冲</dt><dd id="monitor-buffer">—</dd></div>
+<div><dt id="monitor-underrun-label">设备欠载</dt><dd id="monitor-underruns">—</dd></div>
+</dl>
+<div class="row monitor-path-title"><h2>实时调度</h2><span class="badge" id="monitor-gpu-state">—</span></div>
+<dl id="monitor-routes" aria-label="本轮完成推理的帧数">
+<div><dt>CPU 处理</dt><dd id="monitor-cpu-frames">—</dd></div>
+<div><dt>GPU 处理</dt><dd id="monitor-gpu-frames">—</dd></div>
+</dl>
+<dl>
+<div><dt>最近一帧</dt><dd id="monitor-path">—</dd></div>
+<div><dt>GPU 异常后 CPU 接管</dt><dd id="monitor-takeovers">—</dd></div>
+<div><dt>GPU 恢复</dt><dd id="monitor-recoveries">—</dd></div>
+</dl>
+</aside>
+</div>
+<div class="notes"><small>每帧 10 ms，交付预算 30 ms。就绪 P99 最多统计最近 5 秒，播放设备和队列缓冲时间另计。</small>
+<button data-go="routes">查看异构选路回放 →</button></div>
+<details><summary>试听音轨和设备计数分别表示什么？</summary>
+<p>混合原声保留主讲和背景。Hush 增强播放模型原始结果，超时处静音。实际交付包含主讲保护，迟到时回退到同一位置的混合原声，可能听到背景谈话。</p>
+<p>声流按剩余时间和设备负载安排计算，优先释放 CPU。设备计数按已完成的推理结果统计，包含正在等待交付的帧。GPU 异常时由 CPU 接管，仍可按时交付增强音。只有增强结果错过期限时才会回退到原声。</p>
+<p>播放输出优先使用系统音频设备。切换到 Web Audio 后，时长和帧数按软件渲染统计，播放时钟记录浏览器的调度进度，无法确认扬声器是否发声。设备及播放队列的缓冲时间另计。切换音轨后，已排队的声音会先播放完。</p>
+</details>
+</div>
+</main>
+<main id="elastic" class="wrap">
+<div class="hero">
+<div><div class="device" id="elastic-source"></div>
+<h1>请求突然增多，如何守住 30 ms？</h1>
+<p>在 20 秒内改变语音路数和后台负载。观察调度器何时增加工作线程、何时暂停接纳新请求。</p></div>
+<div class="flex">
+<button id="elastic-replay" class="subbutton" hidden>返回实测记录</button>
+<button id="elastic-run" class="primary" hidden>开始 20 秒实测</button>
+<button id="elastic-stop" class="subbutton" hidden>停止实测</button>
+</div>
+</div>
+<div id="elastic-controls" class="controls" hidden>
+<div class="flex">
+<div class="tabs" id="elastic-modes" role="group" aria-label="负载模式">
+<button id="elastic-auto" aria-pressed="true">自动加压</button>
+<button id="elastic-manual" aria-pressed="false">手动调节</button>
+</div>
+<label for="elastic-target">请求路数</label><select id="elastic-target"></select>
+</div>
+<div class="flex">
+<label for="elastic-routing">前台投影</label>
+<select id="elastic-routing" disabled><option value="0" selected>自动选路</option><option value="1">强制轮转</option></select>
+</div>
+<button id="elastic-pressure" class="subbutton">后台加压 3 秒</button>
+<button id="elastic-memory" class="subbutton">访存加压 3 秒</button>
+</div>
+<p id="elastic-status" role="status"></p>
+<div class="panel board">
+<section class="plot">
+<div class="row"><h2>前台语音与 CPU 分配</h2><span id="elastic-badge" class="badge"></span></div>
+<dl class="elastic-kpis">
+<div><dt>请求路数</dt><dd id="elastic-requested" class="blue">—</dd></div>
+<div><dt>实际接纳</dt><dd id="elastic-admitted" style="color:var(--mint)">—</dd></div>
+<div><dt>等待接纳</dt><dd id="elastic-rejected" class="gold">—</dd></div>
+<div><dt>已启用 / 可用线程</dt><dd id="elastic-workers">—</dd></div>
+</dl>
+<div class="row"><h2>每 100 ms 窗口的就绪 P99 <small>ms</small></h2>
+<div class="legend" id="elastic-legend"><span class="blue">就绪延时</span><span class="gold">30 ms 截止线</span></div></div>
+<canvas id="elastic-chart" role="img" aria-label="就绪 P99 时序图与 30 毫秒交付期限"></canvas>
+<div class="transport">
+<button id="elastic-play" class="subbutton">播放记录</button>
+<input id="elastic-seek" type="range" aria-label="回放时间" min="0" max="0" step="1" value="0">
+<output id="elastic-time" for="elastic-seek"></output>
+</div>
+<div id="elastic-projection">
+<div class="row"><h3>前台投影累计执行次数</h3><small id="projection-policy"></small></div>
+<dl id="projection-stats" hidden></dl>
+<p id="projection-note"></p>
+</div>
+</section>
+<section class="ledger">
+<div class="row"><h2>调度决策</h2><small id="elastic-when"></small></div>
+<p id="elastic-decision"></p>
+<dl id="elastic-stats"></dl>
+<dl id="elastic-health" hidden></dl>
+<h3>变更记录</h3>
+<div id="elastic-events" aria-label="按时间查看调度变更"></div>
+</section>
+</div>
+<div class="notes">
+<small>点击变更记录或拖动时间轴，可查看当时的调度与交付情况。</small>
+<div class="flex"><button data-go="diagnostics">听一次过载回退 →</button><button data-go="routes">查看异构选路 →</button><button data-go="industry">查看 M5 Pro 实测 →</button></div>
+</div>
+<details><summary>这 20 秒内发生了什么？</summary>
+<p>自动模式从 4 路开始，第 3、6、9 秒依次请求 16、32、48 路。最多同时接纳 32 路，超出的 16 路等待接入。第 10 至 13 秒，后台任务每 20 ms 到达一批，图中用浅橙色标出。第 13、16、18 秒，前台请求依次回落至 32、16、4 路。</p>
+<p>实验使用合成语音和 4 个 CPU 工作线程。就绪耗时从计划释放算到结果可用，30 ms 交付预算不含声卡和网络。曲线逐个显示 100 ms 窗口的 P99，时间轴终点显示排尾后全部帧的 P99、交付帧数和后台完成量。队列深度取自窗口末尾的采样。</p>
+<p>软件取帧 P99 从计划释放算到消费端读回结果，包含等待交付时刻的时间。内存足迹为进程采样。复制吞吐由本机读写探针测量，只用来估计访存压力，无法代表整机 DRAM 带宽占用率。「逐帧诊断」来自独立录制的单路实验。</p>
+<p>自动选路按资格和预计完成时间选择路径。强制轮转用于对照，依序尝试四种实现。设备不可用时，投影可能改由 CPU 完成，音频仍有机会按时交付。Core ML 允许 ANE，不能单凭调用计数确认 ANE 实际执行。</p></details>
+</main>
+<main id="live" class="wrap" hidden>
+<div class="device" id="live-device">本机实测</div>
+<h1>在这台 Mac 上处理 5 秒语音</h1>
+<p id="live-status" role="status"></p>
+<section class="panel bench" id="bench">
+<div class="controls">
+<div class="tabs" id="live-loads" role="group" aria-label="本机语音路数"><button value="1" aria-pressed="true">1 路</button><button value="2">2 路</button><button value="4">4 路</button><button value="8">8 路</button><button value="16">16 路</button><button value="32">32 路</button></div>
+<button id="live-run" class="primary">开始实测</button><button id="live-cancel" hidden>取消实测</button>
+</div>
+<div class="row"><h2 id="live-title">等待开始</h2><small id="live-count"></small></div>
+<div class="track"><i id="live-progress"></i></div>
+<dl class="livegrid" id="live-values"></dl><p id="live-slices"></p>
+</section>
+<details><summary>本机实测的测量范围</summary><p>本机实测运行 Hush 静态执行计划，使用随包模型和合成语音，不访问麦克风。每 10 ms 送入一帧，后台安排 30 个八帧批次。进程 CPU 时间包含模型推理和交付工作，不含网页子进程。设备和当前负载会影响结果。</p></details>
+</main>
+<main id="mic" class="wrap" hidden>
+<div class="hero">
+<div><div class="device" id="mic-device">本机输入设备</div><h1>麦克风实时增强</h1></div>
+<div id="mic-actions">
+<button class="primary" id="mic-start"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><rect x="7" y="1" width="6" height="11" rx="3"/><path d="M4 9a6 6 0 0 0 12 0M10 15v4M6 19h8"/></svg>开始采集</button>
+<button class="primary" id="mic-stop" hidden>停止采集</button>
+</div>
+</div>
+<div id="mic-console">
+<p id="mic-status" role="status">点击开始后检查麦克风权限。采集期间不外放，停止后可以对听。</p>
+<div class="panel board">
+<section class="plot">
+<div class="row"><h2 class="blue">麦克风原声</h2><span id="mic-level">— dBFS</span></div>
+<canvas id="mic-input" aria-label="最近五秒的输入波形" role="img"></canvas>
+<div class="row"><h2><em>Hush 增强</em></h2><small id="mic-scale">最近 5 秒 · 两轨同尺度</small></div>
+<canvas id="mic-output" aria-label="最近五秒的增强音频波形" role="img"></canvas>
+<div class="row"><h2>逐帧就绪耗时</h2><span class="legend"><span class="gold">30 ms 交付期限</span></span></div>
+<canvas id="mic-delays" aria-label="逐帧就绪耗时与 30 毫秒交付期限" role="img"></canvas>
+</section>
+<section class="ledger">
+<div class="row"><h2>按时增强率</h2><span class="badge" id="mic-phase">待采集</span></div>
+<div id="mic-rate" class="number">—</div>
+<p id="mic-frames">等待音频输入</p>
+<div id="mic-meter" aria-hidden="true"><i></i></div>
+<p id="mic-warning" hidden>输入电平很低，请检查麦克风是否静音，或靠近麦克风说话。</p>
+<dl id="mic-stats"></dl>
+</section>
+</div>
+<section class="panel" id="mic-playback" hidden>
+<div><h2>原声与增强对听</h2><small id="mic-play-status" role="status">点击切换音轨</small></div>
+<div class="flex"><button id="mic-raw" aria-pressed="false">播放原声</button><button id="mic-enhanced" aria-pressed="false">播放增强</button><button id="mic-clear">清除录音</button></div>
+</section>
+<p id="mic-hint">每次最多采集 60 秒。仅在内存中保留最近 30 秒供试听，不写入文件，不上传。切换页签或重新采集会清除录音。延迟从凑齐 160 个样本起算，超时交付静音。</p>
+</div>
+</main>
+<div id="viewer" hidden></div>
+<script id="record" type="application/json">__SHOWCASE_DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {pages,elastic}=JSON.parse($('record').textContent);
+const text=(id,value)=>{$(id).textContent=value};
+const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
+const count=v=>Number.isFinite(v)?v.toLocaleString('zh-CN'):'—';
+function fields(id,entries){
+  const box=$(id);box.replaceChildren();
+  for(const [label,value] of entries){
+    const item=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=label;dd.textContent=value;item.append(dt,dd);box.append(item);
+  }
+}
+function pressed(id,value){
+  for(const button of $(id).querySelectorAll('button'))button.setAttribute('aria-pressed',Number(button.value)===value);
+}
+function choose(id,callback){
+  for(const button of $(id).querySelectorAll('button'))button.onclick=()=>callback(Number(button.value));
+}
+// Only the native host can authorize capture. Browser mode never requests microphone access.
+const bridge=window.webkit?.messageHandlers?.voiceflow;
+const native=typeof bridge?.postMessage==='function'&&window.top===window;
+for (const id of ['tab-monitor','tab-mic','tab-live']) $(id).hidden=!native;
+let streams=1,running=false,elasticRunning=false,monitorActive=false,monitorStopping=false;
+text('live-status','本机实测使用 Hush 静态执行计划。每路先预热 6 帧并重置历史，再处理内置合成语音。');
+choose('live-loads',n=>{if(!running){streams=n;pressed('live-loads',n)}});
+function busy(on){
+  running=on;elasticLocks();
+  if(!on&&!$('mic').hidden)text('mic-status','本机实测已结束，现在可以开始采集。');$('live-run').hidden=on;$('live-cancel').hidden=!on;
+  for(const b of $('live-loads').querySelectorAll('button'))b.disabled=on;
+}
+function liveMetrics(d){
+  const unit=(v,n,s)=>Number.isFinite(v)?fmt(v,n)+s:'—';
+  $('live-progress').style.width=(Math.min(1,Math.max(0,d.progress||0))*100)+'%';
+  text('live-count',d.total_frames?count(d.frames)+' / '+count(d.total_frames)+' 帧':'');
+  fields('live-values',[['按时增强率',unit(d.enhanced_pct,3,'%')],['就绪 P99',unit(d.p99_ms,2,' ms')],
+    ['CPU 毫秒 / 音频秒',unit(d.cpu_ms_per_audio_s,2,'')],['按时增强',count(d.enhanced)],['回退 / 缺失',count(d.fallback)+' / '+count(d.missing)],
+    ['后台完成',count(d.background_completed)+' / '+count(d.background_expected)]]);
+  text('live-slices',d.slices?(Number.isFinite(d.warmup_ms)?'预热 '+fmt(d.warmup_ms,2)+' ms，另留 25 ms　·　':'')+'后台切片　'+[1,2,4,8].map(k=>k+' 帧 × '+count(d.slices[k])).join('　'):'');
+}
+window.voiceflowLive=d=>{
+  if(!native||!running||!['progress','done','error','cancelled'].includes(d?.type))return;
+  document.body.dataset.liveState=d.type;
+  if(d.device)text('live-device',d.device+' · 本机实测');
+  if(d.type==='progress'||d.type==='done')liveMetrics(d);
+  text('live-title',streams+' 路 · '+({progress:'计算中',done:'实测完成',cancelled:'已取消',error:'未完成'})[d.type]);
+  if(d.type!=='progress'){
+    busy(false);text('live-run','再次实测');
+    text('live-status',d.message||(d.type==='done'?'本次结果来自当前设备，未写入离线记录。':'本次运行已停止，未完成的数据仅供参考。'));
+  }
+};
+function send(action){
+  try{bridge.postMessage(action)}catch{window.voiceflowLive({type:'error',message:'无法启动本机测量，请重新打开 App。'})}
+}
+$('live-run').onclick=()=>{
+  if(!native||running||micActive||elasticRunning||monitorActive)return;
+  document.body.dataset.liveState='starting';busy(true);liveMetrics({});
+  text('live-device','本机实测');text('live-title',streams+' 路 · 准备中');text('live-status','正在加载模型并准备音频。');
+  $('live-cancel').disabled=false;send({action:'run',streams});
+};
+$('live-cancel').onclick=()=>{if(running){$('live-cancel').disabled=true;text('live-status','正在停止测量…');send({action:'cancel'})}};
+liveMetrics({});
+
+// Audio is delivered by the host only after capture ends. Keep previews in
+// memory and discard late callbacks once the user has left this section.
+const traces={input:[],output:[],latency_ms:[]}, recordings=new Map();
+let micActive=false,stopping=false,discard=false,playing='',quietSince=null;
+function micLock(active){
+  micActive=active;
+  $('mic-start').hidden=active;
+  $('mic-stop').hidden=!active;
+  $('mic-stop').disabled=stopping;
+  elasticLocks();
+}
+function drawMic(){
+  if(!native||$('mic').hidden)return;
+  // One display gain for both waveforms. Preserve relative levels in playback.
+  const peak=Math.max(.0625,...traces.input.map(Math.abs),...traces.output.map(Math.abs));
+  const gain=Math.max(1,1/peak);
+  text('mic-scale',traces.input.length?'最近 5 秒 · 双轨显示 ×'+gain.toFixed(1):'最近 5 秒 · 两轨同尺度');
+  for(const [key,color] of [['input','#90bdff'],['output','#71e6bf'],['latency_ms','#90bdff']]){
+    const delay=key==='latency_ms', canvas=$(delay?'mic-delays':'mic-'+key), samples=traces[key];
+    const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(2,devicePixelRatio||1);
+    if(!w||!h)continue;
+    canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+    const ctx=canvas.getContext('2d');
+    ctx.scale(scale,scale);ctx.lineWidth=1;ctx.strokeStyle='#23394d';ctx.beginPath();
+    for(let i=1;i<5;i++){ctx.moveTo(w*i/5,0);ctx.lineTo(w*i/5,h)}
+    ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();
+    const ceiling=Math.max(40,...samples);
+    if(delay){
+      const y=h*(1-30/ceiling);
+      ctx.strokeStyle='#ffbe70';ctx.setLineDash([5,4]);ctx.beginPath();
+      ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();ctx.setLineDash([]);
+    }
+    const dx=w/(delay?500:2500);
+    ctx.beginPath();ctx.lineWidth=delay?1.8:1.25;ctx.strokeStyle=color;
+    samples.forEach((v,i)=>{
+      const x=w-(samples.length-i)*dx,y=delay?h*(1-v/ceiling):h*(.5-v*.48*gain);
+      if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+      if(delay&&v>30){ctx.fillStyle='#ffbe70';ctx.fillRect(x-2,y-2,4,4)}
+    });
+    ctx.stroke();
+  }
+}
+function updateMic(d){
+  for(const [key,values] of Object.entries(traces)){
+    if(!Array.isArray(d[key]))continue;
+    const limit=key==='latency_ms'?500:2500;
+    for(const v of d[key].slice(-limit))if(Number.isFinite(v))values.push(v);
+    if(values.length>limit)values.splice(0,values.length-limit);
+  }
+  if(d.device)text('mic-device',d.device+(d.input_rate?' · '+count(d.input_rate)+' Hz':''));
+  if(Number.isFinite(d.frames)){
+    text('mic-frames',count(d.enhanced)+' / '+count(d.frames)+' 帧按时增强');
+    text('mic-rate',d.frames?fmt(100*d.enhanced/d.frames,2)+'%':'—');
+    fields('mic-stats',[['采集时长',fmt(d.seconds,1)+' s'],['就绪 P99',fmt(d.p99_ms)+' ms'],
+      ['缺失',count(d.missing)+' 帧'],['队列深度',count(d.queue)+' 帧']]);
+  }
+  if(Number.isFinite(d.level_db)){
+    text('mic-level',fmt(d.level_db,1)+' dBFS');
+    $('mic-meter').firstElementChild.style.width=Math.max(0,Math.min(100,(d.level_db+72)*100/72))+'%';
+    quietSince=d.level_db<-60?(quietSince??d.seconds):null;
+    $('mic-warning').hidden=quietSince===null||d.seconds-quietSince<.8;
+  }
+  drawMic();
+}
+function stopMicAudio(){
+  playing='';
+  for(const audio of recordings.values())audio.pause();
+  for(const [key,label] of [['raw','原声'],['enhanced','增强']]){
+    const button=$('mic-'+key);button.setAttribute('aria-pressed','false');button.textContent='播放'+label;
+  }
+}
+function resetMic(){
+  stopMicAudio();
+  for(const a of recordings.values()){a.onended=null;a.removeAttribute('src');a.load()}
+  recordings.clear();$('mic-playback').hidden=true;
+  quietSince=null;$('mic-warning').hidden=true;
+  for(const series of Object.values(traces))series.length=0;
+  $('mic-meter').firstElementChild.style.width='0%';
+  text('mic-device','本机输入设备');text('mic-rate','—');text('mic-level','— dBFS');
+  text('mic-phase','待采集');text('mic-frames','等待音频输入');
+  fields('mic-stats',[['采集时长','—'],['就绪 P99','—'],['缺失','—'],['队列深度','—']]);drawMic();
+}
+for(const [key,label] of [['raw','原声'],['enhanced','增强']]){
+  $('mic-'+key).onclick=()=>{
+    const a=recordings.get(key);
+    if(!a||micActive||$('mic').hidden)return;
+    const position=recordings.get(playing)?.currentTime||0, pause=playing===key;
+    stopMicAudio();
+    if(pause){text('mic-play-status','已停止播放');return}
+    a.currentTime=position;playing=key;
+    $('mic-'+key).setAttribute('aria-pressed','true');text('mic-'+key,'停止'+label);
+    text('mic-play-status','正在播放'+label+'，可在同一位置切换音轨。');
+    a.onended=()=>{if(playing===key){stopMicAudio();text('mic-play-status','播放完毕')}};
+    a.play().catch(()=>{
+      if(recordings.get(key)===a&&playing===key){stopMicAudio();text('mic-play-status','音频无法播放，请重新采集。')}
+    });
+  };
+}
+function requestMic(action){
+  try{bridge.postMessage({action})}
+  catch{window.voiceflowMic({type:'error',message:'无法连接本机麦克风服务，请重新打开 App。'})}
+}
+function stopMic(){
+  if(!micActive||stopping)return;
+  stopping=true;micLock(true);text('mic-phase','正在停止');text('mic-status','正在结束采集并准备试听…');
+  requestMic('mic_stop');
+}
+function leaveMic(){
+  if(!native)return;
+  discard=true;stopMic();resetMic();
+  if(!micActive){document.body.dataset.micState='idle';text('mic-status','点击开始后检查麦克风权限。采集期间不外放。')}
+}
+$('mic-start').onclick=()=>{
+  if(!native||running||micActive||elasticRunning||monitorActive||$('mic').hidden)return;
+  resetMic();discard=stopping=false;micLock(true);
+  document.body.dataset.micState='starting';text('mic-phase','准备中');text('mic-status','正在检查麦克风权限…');
+  requestMic('mic_start');
+};
+$('mic-stop').onclick=stopMic;
+$('mic-clear').onclick=()=>{resetMic();document.body.dataset.micState='idle';text('mic-status','录音已从内存清除。')};
+window.voiceflowMic=d=>{
+  if(!native||!micActive||!d)return;
+  const final=['done','error','cancelled'].includes(d.type);
+  if(!final&&(discard||stopping||!['permission','starting','recording','progress'].includes(d.type)))return;
+  if(final){
+    stopping=false;micLock(false);
+    if(discard||$('mic').hidden){
+      document.body.dataset.micState='idle';text('mic-status','采集已停止，录音已清除。');return;
+    }
+  }
+  document.body.dataset.micState=d.type;
+  const phase={permission:'等待授权',starting:'准备中',recording:'采集中',progress:'采集中',done:'采集结束',error:'未完成',cancelled:'已取消'};
+  text('mic-phase',phase[d.type]);
+  if(d.type==='error'||d.type==='cancelled'){
+    resetMic();text('mic-phase',phase[d.type]);text('mic-status',d.message||'无法采集。请检查系统设置中的麦克风权限与输入设备。');return;
+  }
+  updateMic(d);
+  if(d.type==='permission')text('mic-status',d.message||'请在系统弹窗中允许访问麦克风。');
+  if(d.type==='starting')text('mic-status',d.message||'正在准备输入设备和 Hush 模型…');
+  if(d.type==='recording'||d.type==='progress'){
+    const msg='麦克风权限已允许。请对着麦克风说话，停止后可试听。';
+    if($('mic-status').textContent!==msg)text('mic-status',msg);
+  }
+  if(d.type==='done'){
+    if([d.raw_wav,d.enhanced_wav].every(v=>typeof v==='string'&&v.startsWith('data:audio/wav;base64,'))){
+      for(const key of ['raw','enhanced'])recordings.set(key,new Audio(d[key+'_wav']));
+      $('mic-playback').hidden=false;
+      text('mic-play-status','保留最近 '+fmt(Math.min(30,d.seconds),1)+' 秒，可切换音轨。');
+      text('mic-status','采集已停止。可在下方对听原声与增强音频。');
+    }else text('mic-status',d.message||'采集已停止，没有可试听的音频。');
+  }
+};
+resetMic();
+addEventListener('pagehide',leaveMic);
+addEventListener('resize',drawMic);
+// Native playback owns the clock and all PCM. The page keeps only five
+// seconds of aligned absolute peaks for display, never synthetic samples.
+const monitorWaves=[[],[],[]],monitorNames=['混合原声','Hush 增强','实际交付'];
+const monitorNotes=['试听主讲与背景混合后的声音，未经模型处理。',
+  '直接听 Hush 模型的输出，超时处播放静音。','开启主讲保护，超时处回退到同一位置的混合原声。'];
+let monitorMuted=false,monitorTrack=1;
+function monitorSettings(){
+  return {db:Number($('monitor-db').value),mute:monitorMuted,track:monitorTrack};
+}
+function monitorSend(action){
+  const payload=action==='monitor_stop'?{action}:{action,...monitorSettings()};
+  if(action==='monitor_start'&&$('monitor-output').value==='web')payload.web=true;
+  try{bridge.postMessage(payload)}
+  catch{window.voiceflowMonitor({type:'error',message:'无法连接本机播放服务，请重新打开 App。'})}
+}
+// A source covers one 40 ms packet. Only one context and one output gain are
+// created per listening session. Native/software time is not a speaker clock.
+const packetSamples=640,packetRate=16000,packetLimit=8;
+function emptyAudio(){
+  return {context:null,gain:null,sources:new Set(),next:0,samples:0,packets:0,dropped:0,
+    muted:false,bridgeDrops:0,clock:0,lastMove:0,timer:0,error:'',state:'idle',output:''};
+}
+let webAudio=emptyAudio();
+function monitorClock(mode){
+  const software=mode==='web'||mode==='software';
+  webAudio.output=mode;
+  text('monitor-clock-label',software?'软件渲染':'设备已播放');
+  text('monitor-buffer-label',software?'软件队列缓冲':'设备与队列缓冲');
+  text('monitor-underrun-label',software?'队列欠载':'设备欠载');
+  $('monitor-seconds').setAttribute('aria-label',software?'软件渲染时长':'设备播放时长');
+}
+function audioSnapshot(error=''){
+  const a=webAudio,ctx=a.context;
+  return {ok:!error&&!a.error,samples:a.samples,scheduled_samples:a.samples,packets:a.packets,
+    queued_packets:a.sources.size,max_packets:packetLimit,current_time:ctx?.currentTime??a.clock,
+    state:ctx?.state??a.state,muted:a.muted,dropped:a.dropped,bridge_drops:a.bridgeDrops,error:error||a.error};
+}
+window.voiceflowMonitorAudioStatus=()=>audioSnapshot();
+function audioDisplay(){
+  const a=webAudio,el=$('monitor-audio-status');
+  el.hidden=a.output!=='web'&&a.output!=='software';
+  if(el.hidden)return;
+  const s=audioSnapshot();
+  const stalled=!!a.context&&s.queued_packets>0&&performance.now()-a.lastMove>1000;
+  const state=({idle:'等待音频包',running:'运行中',suspended:'已暂停',interrupted:'已中断',closed:'已关闭',failed:'启动失败'})[s.state]||s.state;
+  const issue=s.error||(stalled?'音频时钟未推进，请检查声音输出设备。':'');
+  const prefix=s.muted?'静音自检　':'';
+  const label=a.output==='web'?'Web Audio　已排 '+count(s.packets)+' 包，队列 '+s.queued_packets+
+    ' / '+packetLimit+'　时钟 '+fmt(s.current_time,2)+' 秒（'+state+'）':'软件渲染';
+  el.classList.toggle('warn',!!issue||s.dropped+s.bridge_drops>0);
+  el.textContent=prefix+label+(s.dropped+s.bridge_drops?'　丢包 '+count(s.dropped+s.bridge_drops):'')+
+    '　'+(issue||'软件计数无法确认扬声器是否发声。');
+}
+function clearAudio(){
+  const a=webAudio,ctx=a.context;
+  clearInterval(a.timer);a.timer=0;
+  if(ctx){
+    a.clock=ctx.currentTime;
+    if(a.gain){a.gain.gain.value=0;a.gain.disconnect()}
+    for(const source of a.sources){
+      source.onended=null;
+      try{source.stop()}catch{}
+      source.disconnect();
+    }
+    a.sources.clear();a.context=null;a.gain=null;a.next=0;
+    a.state='closed';
+    if(ctx.state!=='closed')ctx.close().catch(()=>{});
+  }
+  audioDisplay();
+}
+function muteAudio(){
+  webAudio.muted=true;
+  if(webAudio.gain)webAudio.gain.gain.value=0;
+}
+function prepareAudio(){
+  const a=webAudio;
+  if(a.context)return true;
+  if(a.state==='failed')return false;
+  monitorClock('web');
+  try{
+    const Context=window.AudioContext||window.webkitAudioContext;
+    if(!Context)throw new Error('当前 WebKit 不支持 Web Audio。');
+    const ctx=a.context=new Context({latencyHint:'interactive'});
+    a.gain=ctx.createGain();
+    // Keep output muted until a valid packet arrives with its explicit check flag.
+    a.gain.gain.value=0;a.gain.connect(ctx.destination);
+    a.lastMove=performance.now();
+    if(ctx.state==='suspended')ctx.resume().catch(()=>{
+      if(a.context===ctx){a.error='音频时钟无法启动，请检查输出设备后重试。';audioDisplay()}
+    });
+    a.timer=setInterval(()=>{
+      if(a.context!==ctx)return;
+      if(ctx.currentTime>a.clock){a.clock=ctx.currentTime;a.lastMove=performance.now()}
+      audioDisplay();
+    },250);
+    audioDisplay();
+    return true;
+  }catch(error){
+    clearAudio();a.state='failed';a.error='Web Audio 初始化失败。'+error.message;
+    audioDisplay();return false;
+  }
+}
+window.voiceflowMonitorAudio=(base64,silentCheck=false)=>{
+  if(!native||!monitorActive||monitorStopping||$('monitor').hidden||(document.hidden&&silentCheck!==true))
+    return audioSnapshot('播放未启动或页面不可见。');
+  const a=webAudio;
+  if(silentCheck===true)muteAudio();
+  const drop=reason=>{a.dropped++;a.error=reason;audioDisplay();return audioSnapshot(reason)};
+  if(typeof base64!=='string'||base64.length!==Math.ceil(packetSamples*2/3)*4)
+    return drop('音频包长度无效。');
+  if(!prepareAudio())return audioSnapshot();
+  const ctx=a.context;
+  if(ctx.state==='closed')return drop('音频时钟已经关闭，请重新开始。');
+  if(a.sources.size>=packetLimit)return drop('Web Audio 队列已满，已丢弃新包。');
+  let pcm;
+  try{pcm=atob(base64)}catch{return drop('音频包编码无效。')}
+  if(pcm.length!==packetSamples*2)return drop('音频采样数无效。');
+  try{
+    const buffer=ctx.createBuffer(1,packetSamples,packetRate),dst=buffer.getChannelData(0);
+    for(let i=0;i<packetSamples;i++){
+      const raw=pcm.charCodeAt(2*i)|(pcm.charCodeAt(2*i+1)<<8);
+      dst[i]=(raw>=32768?raw-65536:raw)/32768;
+    }
+    const src=ctx.createBufferSource();
+    src.buffer=buffer;src.connect(a.gain);
+    src.onended=()=>{src.disconnect();a.sources.delete(src)};
+    const now=ctx.currentTime;
+    const when=a.next>now?a.next:now+.06;
+    a.gain.gain.value=a.muted?0:1;
+    a.sources.add(src);src.start(when);
+    a.next=when+packetSamples/packetRate;
+    a.packets++;a.samples+=packetSamples;a.error='';
+    if(a.packets===1)audioDisplay();
+    return audioSnapshot();
+  }catch(error){
+    clearAudio();a.state='failed';
+    return drop('Web Audio 排程失败。'+error.message);
+  }
+};
+function monitorAdjust(){
+  const {db,mute,track}=monitorSettings();
+  const level=(db<0?'−'+Math.abs(db):'0')+' dB';
+  text('monitor-db-value',level);
+  $('monitor-db').setAttribute('aria-valuetext',level+(mute?'，当前背景静音':''));
+  $('monitor-mute').setAttribute('aria-pressed',String(mute));
+  text('monitor-mute',mute?'取消静音':'背景静音');
+  text('monitor-mix-note',mute?'背景已静音，取消静音后使用 '+level+'。':'数值越接近 0 dB，背景人声越响。静音只关闭背景。');
+  pressed('monitor-presets',db);pressed('monitor-track',track);
+  text('monitor-track-note',monitorNotes[track]);
+  document.querySelectorAll('.monitor-names span').forEach((el,i)=>el.classList.toggle('current',track===i));
+  if(monitorActive&&!monitorStopping&&!$('monitor').hidden)monitorSend('monitor_update');
+}
+function drawMonitor(){
+  if(!native||$('monitor').hidden)return;
+  const canvas=$('monitor-waves'),w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const dpi=Math.min(2,window.devicePixelRatio||1),ctx=canvas.getContext('2d');
+  canvas.width=Math.round(w*dpi);canvas.height=Math.round(h*dpi);ctx.scale(dpi,dpi);
+  const row=h/3,n=monitorWaves[0].length;
+  $('monitor-placeholder').hidden=n>0;
+  let maximum=.0625;
+  for(const track of monitorWaves)for(const peak of track)maximum=Math.max(maximum,peak);
+  const gain=1/maximum;
+  text('monitor-scale',n?'最近 '+fmt(n/500,1)+' 秒，三轨同尺度 ×'+fmt(gain,1):'最近 5 秒，三轨同尺度');
+  ctx.strokeStyle='#263c52';ctx.lineWidth=1;ctx.beginPath();
+  for(let i=1;i<5;i++){ctx.moveTo(w*i/5,0);ctx.lineTo(w*i/5,h)}
+  for(let i=1;i<6;i++){ctx.moveTo(0,i*row/2);ctx.lineTo(w,i*row/2)}
+  ctx.stroke();
+  if(!n)return;
+  // All lanes share the same gain, time span and horizontal peak bins.
+  const colors=['#90bdff','#c6aaff','#71e6bf'];
+  const columns=Math.max(1,Math.floor(w/2)),bin=2500/columns;
+  monitorWaves.forEach((samples,i)=>{
+    const center=(i+.5)*row;
+    ctx.fillStyle=colors[i];
+    for(let j=0;j<columns;j++){
+      const end=Math.floor((j+1)*bin)-2500+n;
+      let peak=0;
+      for(let k=Math.max(0,Math.floor(j*bin)-2500+n);k<Math.min(n,end);k++)peak=Math.max(peak,samples[k]);
+      if(peak>0){
+        const dy=Math.max(.5,peak*gain*row*.42);
+        ctx.fillRect(j*w/columns,center-dy,Math.max(1,w/columns-.5),dy*2);
+      }
+    }
+  });
+}
+function monitorMetrics(d){
+  if(Array.isArray(d.waves)&&d.waves.length===3&&d.waves.every(row=>
+      Array.isArray(row)&&row.length===50&&row.every(Number.isFinite))){
+    monitorWaves.forEach((series,i)=>{
+      series.push(...d.waves[i].map(Math.abs));
+      if(series.length>2500)series.splice(0,series.length-2500);
+    });
+  }
+  if(d.device)text('monitor-device',d.device+' · 本机推理');
+  text('monitor-seconds',Number.isFinite(d.seconds)?fmt(d.seconds,1)+' 秒':'— 秒');
+  text('monitor-frames',count(d.frames));
+  text('monitor-p99',Number.isFinite(d.p99_ms)?fmt(d.p99_ms)+' ms':'—');
+  $('monitor-p99').classList.toggle('warn',d.p99_ms>30);
+  for(const key of ['enhanced','fallback','missing','played','underruns']){
+    const value=d[key],suffix=key==='underruns'?' 次':' 帧';
+    text('monitor-'+key,Number.isFinite(value)?count(value)+suffix:'—');
+    $('monitor-'+key).classList.toggle('warn',value>0&&key!=='played'&&key!=='enhanced');
+  }
+  text('monitor-buffer',Number.isFinite(d.queued)?count(d.queued)+' 帧，约 '+count(d.queued*10)+' ms':'—');
+  text('monitor-path',d.last_device??'—');
+  text('monitor-gpu-state',d.gpu_available===true?'GPU 可用':d.gpu_available===false?'GPU 不可用':'—');
+  $('monitor-gpu-state').classList.toggle('warn',d.gpu_available===false);
+  for(const [id,value] of [['cpu-frames',d.cpu_frames],['gpu-frames',d.gpu_frames],
+                          ['takeovers',d.gpu_takeovers],['recoveries',d.gpu_recoveries]]){
+    text('monitor-'+id,Number.isSafeInteger(value)&&value>=0?count(value)+(id==='recoveries'?' 次':' 帧'):'—');
+  }
+  $('monitor-takeovers').classList.toggle('warn',d.gpu_takeovers>0);
+  drawMonitor();
+}
+function monitorLocks(){
+  const blocked=running||micActive||elasticRunning;
+  $('monitor-start').hidden=monitorActive;
+  $('monitor-start').disabled=monitorActive||blocked;
+  $('monitor-output').disabled=monitorActive;
+  $('monitor-stop').hidden=!monitorActive;
+  $('monitor-stop').disabled=monitorStopping;
+  for(const el of document.querySelectorAll('#monitor-track button,#monitor-presets button,#monitor-db,#monitor-mute'))
+    el.disabled=monitorStopping;
+  if(blocked&&!$('monitor').hidden)text('monitor-status','正在结束其他任务，请稍候再开始播放。');
+  else if(!blocked&&!monitorActive&&$('monitor-status').dataset.blocked==='true')
+    text('monitor-status','可以开始播放了。离开本页会停止播放。');
+  $('monitor-status').dataset.blocked=String(blocked&&!$('monitor').hidden);
+}
+$('monitor-db').oninput=monitorAdjust;
+choose('monitor-presets',db=>{$('monitor-db').value=String(db);monitorAdjust()});
+choose('monitor-track',track=>{monitorTrack=track;monitorAdjust()});
+$('monitor-mute').onclick=()=>{monitorMuted=!monitorMuted;monitorAdjust()};
+$('monitor-start').onclick=()=>{
+  if(!native||monitorActive||running||micActive||elasticRunning||$('monitor').hidden)return;
+  clearAudio();webAudio=emptyAudio();
+  monitorClock($('monitor-output').value==='web'?'web':'AudioUnit');
+  audioDisplay();
+  monitorActive=true;monitorStopping=false;
+  for(const series of monitorWaves)series.length=0;
+  document.body.dataset.monitorState='starting';
+  text('monitor-phase','准备中');text('monitor-device','本机推理');
+  text('monitor-status','正在准备语音、模型与播放设备…');
+  $('monitor-phase').classList.remove('warn');
+  monitorMetrics({});elasticLocks();
+  if($('monitor-output').value==='web'&&!prepareAudio()){
+    window.voiceflowMonitor({type:'error',message:webAudio.error});return;
+  }
+  monitorSend('monitor_start');
+};
+function stopMonitor(){
+  if(!monitorActive||monitorStopping)return;
+  monitorStopping=true;clearAudio();elasticLocks();
+  text('monitor-phase','正在停止');text('monitor-status','正在停止播放…');
+  monitorSend('monitor_stop');
+}
+$('monitor-stop').onclick=stopMonitor;
+window.voiceflowMonitor=d=>{
+  if(!native||!monitorActive||!['starting','progress','done','error'].includes(d?.type))return;
+  const final=d.type==='done'||d.type==='error';
+  if(monitorStopping&&!final)return;
+  document.body.dataset.monitorState=d.type;
+  if(d.muted_check===true)muteAudio();
+  if(d.output_clock)monitorClock(d.output_clock);
+  if(Number.isFinite(d.bridge_drops))webAudio.bridgeDrops=d.bridge_drops;
+  if(final)clearAudio();else if(d.output_clock)audioDisplay();
+  const software=webAudio.output==='web'||webAudio.output==='software';
+  const phase={starting:'准备中',progress:software?'软件渲染中':'播放中',done:'已停止',error:'播放失败'};
+  text('monitor-phase',phase[d.type]);
+  $('monitor-phase').classList.toggle('warn',d.type==='error');
+  if(d.type==='progress'||(final&&Number.isFinite(d.frames)))monitorMetrics(d);
+  const fallback={starting:'正在准备音频…',progress:software?'正在渲染音频，可随时调整背景和试听音轨。':'播放中。可随时调整背景和试听音轨。',
+    done:'播放已停止，保留本轮统计。',error:'无法播放，请检查声音输出设备。'};
+  const message=d.message||fallback[d.type];
+  if($('monitor-status').textContent!==message)text('monitor-status',message);
+  if(final){
+    monitorActive=monitorStopping=false;elasticLocks();
+    if(!$('mic').hidden)text('mic-status','实时增强已停止，可以开始采集。');
+    if(!$('live').hidden)text('live-status','实时增强已停止，可以开始本机实测。');
+  }
+};
+monitorAdjust();monitorMetrics({});
+addEventListener('resize',drawMonitor);
+addEventListener('pagehide',stopMonitor);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMonitor()});
+// A native run owns a fresh timeline. Offline playback only selects samples
+// in the recorded trace and never submits a load or pressure command.
+let points=elastic.timeline, finalRecord=elastic, cursor=points.length-1, playback=0, autoLoad=true;
+let elasticStopping=false, liveRecord=false, changeRows=[], fromStart=true;
+const timeline=$('elastic-seek'), duration=elastic.duration_s;
+const target=$('elastic-target');
+const routing=$('elastic-routing');
+const policyLabel=p=>p==='auto'?'自动选路':p==='round_robin'?'强制轮转':'未记录';
+for(const n of [4,8,16,32,48])target.add(new Option(n+' 路',n));
+function elasticLocks(){
+  monitorLocks();
+  $('elastic-run').hidden=!native||elasticRunning;
+  $('elastic-run').disabled=running||micActive||monitorActive;
+  $('elastic-stop').hidden=!elasticRunning;
+  $('elastic-stop').disabled=elasticStopping;
+  $('elastic-replay').hidden=elasticRunning||!liveRecord;
+  $('elastic-controls').hidden=!elasticRunning;
+  $('live-run').disabled=running||elasticRunning||micActive||monitorActive;
+  $('mic-start').disabled=micActive||elasticRunning||running||monitorActive;
+  const ready=elasticRunning&&!elasticStopping&&points.length>0;
+  for(const id of ['elastic-auto','elastic-manual','elastic-pressure','elastic-memory','elastic-target'])$(id).disabled=!ready;
+  if(routing)routing.disabled=!ready;
+  $('elastic-auto').setAttribute('aria-pressed',autoLoad);
+  $('elastic-manual').setAttribute('aria-pressed',!autoLoad);
+  timeline.disabled=$('elastic-play').disabled=elasticRunning||points.length<2;
+  if(!elasticRunning&&(running||micActive||monitorActive))text('elastic-status','本机已有任务运行，请先结束该任务。仍可查看下方实测记录。');
+  else if(!liveRecord)text('elastic-status',elasticSummary());
+}
+function elasticSummary(){
+  return '记录中最多请求 '+elastic.peak_requested+' 路，实际接纳峰值 '+elastic.peak_admitted+' 路。全程就绪 P99 为 '+
+    fmt(elastic.all_p99_ms)+' ms。'+(native?'点击开始可用当前设备复测。':'拖动时间轴查看当时的负载和分配。');
+}
+function chartElastic(){
+  const canvas=$('elastic-chart'),w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h||$('elastic').hidden)return;
+  const dpi=Math.min(devicePixelRatio||1,2),ctx=canvas.getContext('2d');
+  canvas.width=Math.round(w*dpi);canvas.height=Math.round(h*dpi);ctx.scale(dpi,dpi);
+  const left=33,right=w-16,top=14,bottom=h-32;
+  const max=Math.max(40,Math.ceil(Math.max(0,...points.map(p=>p.p99_ms||0))/10)*10);
+  const x=t=>left+(right-left)*Math.min(1,t/duration);
+  const y=v=>bottom-(bottom-top)*v/max;
+  ctx.font='12px ui-monospace,monospace';ctx.textBaseline='middle';
+  function segment(a,b,c,d,color){
+    ctx.beginPath();ctx.strokeStyle=color;ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
+  }
+  ctx.fillStyle='#0b1827';ctx.fillRect(left,top,right-left,bottom-top);
+  ctx.fillStyle='#e9a34910';ctx.fillRect(left,top,right-left,y(30)-top);
+  for(const v of [0,10,20,30,max]){
+    const color=v===30?'#ffbe70':'#a8bcd3';
+    ctx.textAlign='right';ctx.fillStyle=color;ctx.fillText(v,left-7,y(v));
+    ctx.setLineDash(v===30?[6,4]:[]);segment(left,y(v),right,y(v),v===30?color:'#253d53');
+  }
+  ctx.setLineDash([]);ctx.textAlign='center';ctx.fillStyle='#acc1d7';
+  for(let t=0;t<=duration;t+=5){
+    segment(x(t),top,x(t),bottom,'#263d52');ctx.fillText(t+'s',x(t),bottom+18);
+  }
+  if(!points.length)return;
+  let prev;
+  for(const p of points){
+    if(p.pressure){ctx.fillStyle='#e9a34918';ctx.fillRect(x(prev?.second||0),top,x(p.second)-x(prev?.second||0),bottom-top)}
+    prev=p;
+  }
+  ctx.lineWidth=2;ctx.beginPath();ctx.strokeStyle='#90bdff';
+  for(const p of points)if(Number.isFinite(p.p99_ms))ctx.lineTo(x(p.second),y(p.p99_ms));
+  ctx.stroke();
+  const p=points[cursor],cx=x(p.second);
+  ctx.lineWidth=1.5;segment(cx,top,cx,bottom,'#71e6bf');
+  if(Number.isFinite(p.p99_ms)){
+    ctx.fillStyle='#71e6bf';ctx.beginPath();ctx.arc(cx,y(p.p99_ms),5,0,2*Math.PI);ctx.fill();
+  }
+  canvas.setAttribute('aria-label','第 '+fmt(p.second,1)+' 秒，窗口就绪 P99 '+fmt(p.p99_ms)+' 毫秒，交付期限 30 毫秒');
+}
+function buildChanges(){
+  changeRows=[];const box=$('elastic-events');box.replaceChildren();
+  for(const [i,p] of points.entries()){
+    const prev=points[i-1],labels=[];
+    if(!prev||p.requested!==prev.requested)labels.push('请求 '+p.requested+' 路');
+    if(!prev||p.admitted!==prev.admitted)labels.push('接纳 '+p.admitted+' 路');
+    if(!prev||p.workers!==prev.workers)labels.push('分配 '+p.workers+' 个线程');
+    if(p.projection_policy&&p.projection_policy!==prev?.projection_policy)labels.push(policyLabel(p.projection_policy));
+    if(p.pressure!==prev?.pressure&&(prev||p.pressure))labels.push(p.pressure?'后台加压':'压力解除');
+    if(!labels.length)continue;
+    const button=document.createElement('button'),time=document.createElement('time');
+    button.disabled=elasticRunning;
+    time.textContent=fmt(p.second,1)+' s';
+    button.append(time,document.createTextNode(labels.join('，')));
+    button.onclick=()=>{fromStart=false;seekElastic(i);pauseElastic()};
+    changeRows.push({i,button});box.append(button);
+  }
+}
+function showProjection(p){
+  const routes=p?.projection_routes;
+  const recorded=Array.isArray(routes)&&routes.length===4&&routes.every(n=>Number.isSafeInteger(n)&&n>=0);
+  $('projection-stats').hidden=!recorded;
+  text('projection-policy',recorded?policyLabel(p.projection_policy):'');
+  fields('projection-stats',recorded?[
+    ['CPU',count(routes[0])],['Metal Shader',count(routes[1])],
+    ['TensorOps',count(routes[2])],['Core ML',count(routes[3])],
+    ['设备降级',count(p.projection_degraded)],['平均决策耗时',fmt(p.projection_decision_us)+' µs']
+  ]:[]);
+  text('projection-note',recorded?
+    '仅统计前台末端投影，含排尾计算。Core ML 允许 ANE，实际硬件执行位置仍需单独确认。':
+    '等待本机投影记录。');
+}
+function showHealth(p){
+  const tiles=[];
+  const metric=(label,value,suffix,digits=2)=>{
+    if(Number.isFinite(value))tiles.push([label,fmt(value,digits)+suffix]);
+  };
+  metric('最慢一路就绪 P99',p?.max_stream_p99_ms,' ms');
+  metric('最低单路增强率',p?.min_stream_enhanced_pct,'%',3);
+  metric('最长连续回退',p?.longest_fallback,' 帧',0);
+  metric('后台最长无进展',p?.background_longest_no_progress_ms,' ms');
+  if(Number.isFinite(p?.memory_footprint_bytes))metric('进程内存足迹',p.memory_footprint_bytes/1048576,' MiB',1);
+  metric('复制吞吐（代理）',p?.copy_probe_gb_s,' GB/s');
+  if(p?.memory_pressure_requests){
+    tiles.push(['读写施压',p.memory_pressure?'进行中':'已结束']);
+    metric('累计读写量',p.memory_pressure_bytes/1e9,' GB');
+    metric('施压时增强率',p.memory_pressure_enhanced_pct,'%',3);
+  }
+  if(typeof p?.copy_pressure==='boolean')tiles.push(['访存压力估计',p.copy_pressure?'较高':'正常']);
+  if(Number.isFinite(p?.resets))metric('会话重置',p.resets,' 次',0);
+  const panel=$('elastic-health');
+  panel.hidden=!tiles.length;
+  fields('elastic-health',tiles);
+  if(p?.copy_pressure){
+    const index=tiles.findIndex(([label])=>label==='访存压力估计');
+    panel.children[index].lastChild.classList.add('warn');
+  }
+}
+function seekElastic(index){
+  cursor=Math.max(0,Math.min(index,points.length-1));
+  // Leave the chart's 100 ms samples untouched. The final record is taken
+  // after delivery and background work have drained, at the same clock tick.
+  const final=points.length&&cursor===points.length-1?finalRecord:null;
+  const sample=points[cursor],p=final||sample,t=p?.second||0;
+  $('elastic-stats').dataset.scope=final?'all':'window';
+  timeline.max=Math.max(0,points.length-1);timeline.value=cursor;
+  timeline.setAttribute('aria-valuetext',fmt(t,1)+' 秒');
+  text('elastic-time',fmt(t,1)+' / '+duration+' s');
+  text('elastic-when',fmt(t,1)+' 秒'+(final?' · 排尾完成':''));
+  text('elastic-requested',count(p?.requested));text('elastic-admitted',count(p?.admitted));
+  text('elastic-rejected',count(p?.deferred));
+  text('elastic-workers',p?p.workers+' / '+p.max_workers:'—');
+  text('elastic-badge',final?'全程汇总':!p?'准备中':p.pressure?'后台加压中':p.deferred?'部分请求等待':'常规后台负载');
+  $('elastic-badge').classList.toggle('warn',!final&&!!(p?.pressure||p?.deferred));
+  text('elastic-decision',final?'尾帧已交付。下方显示全程结果，曲线和队列深度保留末窗采样。':
+    p?(p.reason||'维持当前分配'):'正在准备语音和推理队列…');
+  const readP99=final?p.all_consume_p99_ms:p?.consume_p99_ms;
+  fields('elastic-stats',p?[
+    [final?'全程就绪 P99':'窗口就绪 P99',fmt(final?p.all_p99_ms:p.p99_ms)+' ms'],
+    ...(Number.isFinite(readP99)?[[final?'全程软件取帧 P99':'窗口软件取帧 P99',fmt(readP99)+' ms']]:[]),
+    final?['截止前完成的后台批次',count(p.background_by_last_deadline)]:['预计执行耗时',fmt(p.forecast_us,1)+' μs'],
+    [final?'队列深度（末窗采样）':'队列深度（窗口采样）',count(sample?.queue)+' 帧'],['按时增强 / 交付',count(p.enhanced)+' / '+count(p.frames)],
+    ['回退 / 缺失',count(p.fallback)+' / '+count(p.missing)],
+    ['后台完成 / 提交 / 应到',count(p.background_completed)+' / '+count(p.background_submitted)+' / '+count(p.background_due)],
+    ['CPU 毫秒 / 音频秒',fmt(p.cpu_ms_per_audio_s)]
+  ]:[]);
+  showHealth(p);
+  showProjection(p);
+  let latest;
+  for(const change of changeRows)if(change.i<=cursor)latest=change;
+  for(const change of changeRows)change.button.setAttribute('aria-current',change===latest?'true':'false');
+  if(latest){
+    const box=$('elastic-events'),button=latest.button;
+    const shift=button.getBoundingClientRect().top-box.getBoundingClientRect().top;
+    if(shift<0||shift+button.offsetHeight>box.clientHeight)box.scrollTop+=shift-6;
+  }
+  chartElastic();
+}
+function pauseElastic(){
+  clearTimeout(playback);playback=0;text('elastic-play',points.length&&cursor===points.length-1?'重新播放':fromStart?'播放记录':'继续播放');
+}
+function replayElastic(){
+  fromStart=true;pauseElastic();liveRecord=false;points=elastic.timeline;finalRecord=elastic;
+  document.body.dataset.elasticState='replay';$('elastic-source').dataset.live='false';
+  text('elastic-source',elastic.device+' · 实测回放');
+  buildChanges();elasticLocks();
+  const wait=points.findIndex(p=>p.requested===48&&p.admitted===32);
+  seekElastic(wait>=0?wait:points.length-1);
+  pauseElastic();
+}
+$('elastic-replay').onclick=replayElastic;
+timeline.oninput=()=>{fromStart=false;seekElastic(Number(timeline.value));pauseElastic()};
+$('elastic-play').onclick=()=>{
+  if(playback){pauseElastic();return}
+  if(elasticRunning||!points.length)return;
+  if(cursor===points.length-1||fromStart)seekElastic(0);
+  fromStart=false;
+  text('elastic-play','暂停');
+  function advance(){
+    if(cursor>=points.length-1){pauseElastic();return}
+    const wait=1000*(points[cursor+1].second-points[cursor].second);
+    playback=setTimeout(()=>{seekElastic(cursor+1);advance()},Math.max(1,wait));
+  }
+  advance();
+};
+function elasticSend(action,extra={}){
+  try{bridge.postMessage({action,...extra})}
+  catch{window.voiceflowElastic({type:'error',message:'无法连接调度服务，请重新打开 App。'})}
+}
+function elasticLoad(n){
+  if(!elasticRunning||elasticStopping)return;
+  autoLoad=n===0;
+  if(n)target.value=n;
+  elasticLocks();elasticSend('elastic_load',{streams:n});
+}
+target.onchange=()=>elasticLoad(Number(target.value));
+if(routing)routing.onchange=()=>{
+  if(!native||!elasticRunning||elasticStopping||!points.length)return;
+  elasticSend('elastic_routing',{mode:routing.value==='1'?1:0});
+};
+$('elastic-auto').onclick=()=>elasticLoad(0);
+$('elastic-manual').onclick=()=>elasticLoad(Number(target.value));
+$('elastic-memory').onclick=()=>{if(elasticRunning&&!elasticStopping)elasticSend('elastic_memory')};
+$('elastic-pressure').onclick=()=>{
+  if(elasticRunning&&!elasticStopping)elasticSend('elastic_pressure');
+};
+$('elastic-run').onclick=()=>{
+  if(!native||elasticRunning||running||micActive||monitorActive||$('elastic').hidden)return;
+  fromStart=true;pauseElastic();elasticRunning=true;autoLoad=true;elasticStopping=false;liveRecord=true;points=[];finalRecord=null;
+  if(routing)routing.value='0';
+  document.body.dataset.elasticState='starting';$('elastic-source').dataset.live='true';
+  text('elastic-source','本机实时测量');text('elastic-status','准备中。自动模式将依次请求 4、16、32、48、32、16 和 4 路语音。');
+  buildChanges();elasticLocks();seekElastic(0);elasticSend('elastic_start');
+};
+function stopElastic(){
+  pauseElastic();
+  if(!elasticRunning||elasticStopping)return;
+  elasticStopping=true;elasticLocks();text('elastic-status','正在停止实测，请等候当前任务结束。');
+  elasticSend('elastic_stop');
+}
+$('elastic-stop').onclick=stopElastic;
+window.voiceflowElastic=d=>{
+  if(!native||!elasticRunning||!['starting','progress','done','cancelled','error'].includes(d?.type))return;
+  document.body.dataset.elasticState=d.type;
+  if(d.type==='starting'){if(d.message)text('elastic-status',d.message);return}
+  if(d.type==='progress'&&elasticStopping)return;
+  if(d.type==='done'){
+    finalRecord=d;
+    if(d.timeline?.length)points=d.timeline;
+    else if(!points.length)points=[d];
+  }else if(d.type==='progress'&&Number.isFinite(d.second)){
+    if(!points.length||d.second>points.at(-1).second)points.push(d);
+    else if(d.second===points.at(-1).second)points[points.length-1]=d;
+  }
+  if(d.type==='progress'){
+    if(autoLoad&&Number.isFinite(d.requested))target.value=d.requested;
+    text('elastic-status',autoLoad?'自动加压中。最多接纳 32 路，多出的请求等待。可手动改路数或加快后台批次提交。':'手动调节中。选择请求路数，或切回自动加压。');
+  }else{
+    elasticRunning=false;elasticStopping=false;$('elastic-source').dataset.live='false';
+    text('elastic-source',(d.device||'本机')+' · '+(d.type==='done'?'本次实测回放':'实测已停止'));
+    text('elastic-status',d.message||({done:'实测完成，可拖动时间轴回看。',error:'实测未完成，请重试。',cancelled:'已停止，保留已测片段。'})[d.type]);
+    if(!$('mic').hidden)text('mic-status','动态调度已停止，可以开始采集。');
+    if(!$('live').hidden)text('live-status','动态调度已停止，可以开始本机实测。');
+  }
+  buildChanges();elasticLocks();seekElastic(points.length-1);
+  if(!elasticRunning)pauseElastic();
+};
+replayElastic();
+addEventListener('resize',chartElastic);
+addEventListener('pagehide',stopElastic);
+function show(name,moveFocus){
+  const tab=$('tab-'+name);
+  if(!tab||tab.hidden)return;
+  for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',b===tab);
+  if(name!=='elastic'&&!$('elastic').hidden)stopElastic();
+  if(name!=='mic'&&!$('mic').hidden)leaveMic();
+  if(name!=='monitor'&&!$('monitor').hidden)stopMonitor();
+  $('monitor').hidden=name!=='monitor';
+  $('elastic').hidden=name!=='elastic';
+  $('live').hidden=name!=='live';$('mic').hidden=name!=='mic';
+  if(name==='elastic'){elasticLocks();seekElastic(cursor)}
+  if(name==='monitor'){monitorLocks();drawMonitor()}
+  if(elasticRunning&&name==='live')text('live-status','正在结束动态调度，结束后即可开始本机实测。');
+  if(elasticRunning&&name==='mic')text('mic-status','正在结束动态调度，结束后即可开始采集。');
+  if(name==='mic'&&native){drawMic();if(running)text('mic-status','本机实测正在运行。请等候完成或切回本机实测取消。')}
+  if(monitorActive&&(name==='mic'||name==='live'))text(name+'-status','正在停止实时增强，请稍候。');
+  const viewer=$('viewer');viewer.replaceChildren();viewer.hidden=!Object.hasOwn(pages,name);
+  if(!viewer.hidden){
+    const frame=document.createElement('iframe');
+    frame.setAttribute('sandbox','allow-scripts');
+    frame.title=tab.textContent+' · '+({routes:'Hush 投影实测回放',diagnostics:'音轨与交付记录',industry:'计算路径、过载恢复、容量与对照'})[name];
+    frame.id='embedded';
+    frame.srcdoc=pages[name];viewer.append(frame);
+  }
+  window.scrollTo(0,0);if(moveFocus)tab.focus({preventScroll:true});
+}
+for(const b of document.querySelectorAll('[data-tab], [data-go]'))b.onclick=()=>show(b.dataset.tab||b.dataset.go,!!b.dataset.go);
+new ResizeObserver(([entry])=>document.documentElement.style.setProperty('--header',(entry.target.offsetHeight)+'px')).observe(document.querySelector('header'));
+show(native?'monitor':'elastic',false);
+</script>
+</body>
+</html>

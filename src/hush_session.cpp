@@ -4,11 +4,23 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "runtime/detail/hush_dft.h"
 #include "runtime/kernels.h"
+#include "runtime/hush_plan.h"
+#include "runtime/hush_df_metal.h"
+#include "runtime/device_scheduler.h"
+#include "runtime/detail/hush_dft_accelerate.h"
 
 namespace runtime {
 
 namespace {
+
+#ifdef __APPLE__
+void prepare_transforms(const PlannedCPU& cpu) {
+  if (cpu.fast_synthesis()) detail::prepare_hush_dft_accelerate();
+  if (cpu.vector_dft() && !cpu.fast_analysis()) detail::prepare_hush_dft_simd();
+}
+#endif
 
 Tensor owned_copy(const Tensor& input) {
   Tensor output = Tensor::empty(input.shape(), input.dtype());
@@ -60,32 +72,31 @@ Tensor apply_deep_filter(const Tensor& spectrum, const Tensor& coefs, std::size_
 std::vector<float> synthesize_hush(const Tensor& spectrum, std::size_t fft_size, std::size_t hop_size,
                                    std::vector<float>& history, TraceSink* sink) {
   TraceSpan trace(sink, "hush.synthesis", "device=cpu vorbis_overlap_add");
-  constexpr float kPi = 3.14159265358979323846f;
+  const auto* table = detail::hush_dft(fft_size);
   if (history.size() != fft_size - hop_size) history.assign(fft_size - hop_size, 0.0f);
   const std::size_t bins = spectrum.shape()[1];
   std::vector<float> output;
   output.reserve(spectrum.shape()[0] * hop_size);
   for (std::size_t frame = 0; frame < spectrum.shape()[0]; ++frame) {
     std::vector<float> time(fft_size, 0.0f);
+    const auto* coefficients = spectrum.data<float>() + frame * bins * 2;
     for (std::size_t sample = 0; sample < fft_size; ++sample) {
       float inverse = 0.0f;
       for (std::size_t bin = 0; bin < fft_size; ++bin) {
         float real = 0.0f, imag = 0.0f;
         if (bin < bins) {
-          real = spectrum.data<float>()[(frame * bins + bin) * 2];
-          imag = spectrum.data<float>()[(frame * bins + bin) * 2 + 1];
+          real = coefficients[bin * 2];
+          imag = coefficients[bin * 2 + 1];
         } else {
           const std::size_t mirror = fft_size - bin;
           if (mirror == 0 || mirror >= bins - 1) continue;
-          real = spectrum.data<float>()[(frame * bins + mirror) * 2];
-          imag = -spectrum.data<float>()[(frame * bins + mirror) * 2 + 1];
+          real = coefficients[mirror * 2];
+          imag = -coefficients[mirror * 2 + 1];
         }
-        const float angle = 2.0f * kPi * bin * sample / fft_size;
-        inverse += real * std::cos(angle) - imag * std::sin(angle);
+        const auto t = table ? table->synthesis[sample][bin] : detail::synthesis_twiddle(bin, sample, fft_size);
+        inverse += real * t.cosine - imag * t.sine;
       }
-      const float phase = 0.5f * kPi * (sample + 0.5f) / (fft_size / 2.0f);
-      const float sine = std::sin(phase);
-      time[sample] = inverse * std::sin(0.5f * kPi * sine * sine);
+      time[sample] = inverse * (table ? table->window[sample] : detail::vorbis_window(sample, fft_size));
     }
     for (std::size_t sample = 0; sample < hop_size; ++sample) output.push_back(time[sample] + history[sample]);
     std::copy(time.begin() + hop_size, time.end(), history.begin());
@@ -111,6 +122,18 @@ HushStreamSession::HushStreamSession(
     : model_(model), executor_(backend), encoder_state_bindings_(std::move(encoder_state)),
       frontend_(model.config) {
   model_.config.validate();
+#ifdef __APPLE__
+  if (encoder_state_bindings_.empty() && dynamic_cast<const PlannedCPU*>(&backend)) {
+    plan_attempted_ = true;
+    plan_ = HushPlan::compile(model_);
+    if (plan_) {
+      prepare_transforms(static_cast<const PlannedCPU&>(backend));
+      if(static_cast<const PlannedCPU&>(backend).router())plan_->prepare_shared_input();
+      generic_prepared_ = false;
+      return;  // No per-stream materialization of model weights.
+    }
+  }
+#endif
   executor_.prepare(model_.encoder);
   executor_.prepare(model_.erb_decoder);
   executor_.prepare(model_.df_decoder);
@@ -131,19 +154,227 @@ HushStreamSession::HushStreamSession(
   }
 }
 
+#ifdef __APPLE__
+HushStreamSession::HushStreamSession(const HushPlan& prepared, const PlannedCPU& cpu)
+    : plan_(prepared.fresh()), generic_prepared_(false), plan_attempted_(true),
+      model_(prepared.model()), executor_(cpu), frontend_(model_.config) {
+  prepare_transforms(cpu);
+  if(cpu.router()) plan_->prepare_shared_input();
+}
+#endif
+
 HushStreamSession::~HushStreamSession() {
   if (trace_) executor_.backend().set_trace_sink(nullptr);
 }
 
+bool HushStreamSession::uses_static_plan() const {
+#ifdef __APPLE__
+  return plan_ != nullptr;
+#else
+  return false;
+#endif
+}
+
+#ifdef __APPLE__
+void HushStreamSession::enter_plan() {
+  if (plan_ || trace_ || !encoder_state_bindings_.empty() ||
+      !dynamic_cast<const PlannedCPU*>(&executor_.backend())) return;
+  // Direct encoder-only calls may advance frame_index_ with external state.
+  // They cannot establish the full internal history of an audio session.
+  if (frame_index_ && encoder_stream_state_.padding.empty()) return;
+  if (!plan_attempted_) {
+    parked_plan_ = HushPlan::compile(model_);
+    plan_attempted_ = true;
+  }
+  if (!parked_plan_) return;
+  prepare_transforms(static_cast<const PlannedCPU&>(executor_.backend()));
+  if(static_cast<const PlannedCPU&>(executor_.backend()).router())parked_plan_->prepare_shared_input();
+  if (frame_index_)
+    parked_plan_->import_state(encoder_stream_state_, erb_stream_state_, df_stream_state_);
+  else
+    parked_plan_->reset();
+  plan_ = std::move(parked_plan_);
+}
+
+void HushStreamSession::leave_plan() {
+  if (!plan_) return;
+  if (!generic_prepared_) {
+    executor_.prepare(model_.encoder);
+    executor_.prepare(model_.erb_decoder);
+    executor_.prepare(model_.df_decoder);
+    generic_prepared_ = true;
+  }
+  plan_->sync_filter(df_history_);
+  if (frame_index_) plan_->export_state(encoder_stream_state_,erb_stream_state_,df_stream_state_);
+  parked_plan_ = std::move(plan_);
+}
+
+std::vector<AudioFrame> HushStreamSession::run_planned(const std::vector<AudioFrame>& frames,
+                                                       MemoryPool& pool) {
+  for (const auto& frame : frames) validate_frame(frame);
+  // The same two graph outputs are consumed before the next hop overwrites
+  // them. No batched feature transpose, or temporary output maps, are needed.
+  Tensor mask = pool.allocate_tensor({1,32});
+  Tensor coefs = pool.allocate_tensor({1,1,64,10});
+  std::vector<AudioFrame> result;
+  result.reserve(frames.size());
+  for (const auto& frame : frames) {
+    const auto& host = static_cast<const PlannedCPU&>(executor_.backend());
+    const auto f = frontend_.process_planned(frame,host.vector_dft(),host.fast_analysis());
+    ++audio_frames_;
+    plan_->sync_filter(df_history_);
+    plan_->run(f.erb.data<float>(),f.df.data<float>(),mask.data<float>(),coefs.data<float>(),host.router());
+    result.push_back(render_planned(f,mask,coefs,pool));
+  }
+  ++frame_index_;
+  return result;
+}
+#endif
+
+#ifdef __APPLE__
+AudioFrame HushStreamSession::render_planned(const HushFeatures& f,const Tensor& mask,
+                                               const Tensor& coefs,MemoryPool& pool) {
+  auto filtered=apply_deep_filter(f.spectrum,coefs,64,5,df_history_,pool,nullptr);
+  const auto masked=apply_mask(f.spectrum,mask,frontend_.erb_projection(),pool,nullptr);
+  std::copy(masked.data<float>()+128,masked.data<float>()+masked.numel(),filtered.data<float>()+128);
+  return synthesize_planned(filtered);
+}
+AudioFrame HushStreamSession::synthesize_planned(const Tensor& filtered) {
+  if (!static_cast<const PlannedCPU&>(executor_.backend()).vector_dft())
+    return AudioFrame::mono_16k(synthesize_hush(filtered,320,160,synthesis_history_,nullptr));
+  if (synthesis_history_.size()!=160) synthesis_history_.assign(160,0.f);
+  float time[320];
+  if (static_cast<const PlannedCPU&>(executor_.backend()).fast_synthesis())
+    detail::hush_synthesis_320_fast(filtered.data<float>(),time);
+  else detail::hush_synthesis_320(filtered.data<float>(),time);
+  for (int j=0;j<160;++j) time[j]+=synthesis_history_[j];
+  std::copy_n(time+160,160,synthesis_history_.begin());
+  return AudioFrame::mono_16k({time,time+160});
+}
+
+bool HushStreamSession::process_synchronized(std::span<const Lane> lanes,HushDFMetal& device,
+                                              std::vector<AudioFrame>& output,BatchPolicy policy,HushGPUPlan plan) {
+  // The frontend owns stream history too. A rejected batch must be retryable.
+  if (device.busy()) throw std::logic_error("Hush DF command in flight");
+  if (lanes.empty() || lanes.size()>device.capacity()) throw std::invalid_argument("invalid lane count");
+  for(std::size_t i=0;i<lanes.size();++i) {
+    const auto& l=lanes[i];
+    if (!l.session || !l.session->plan_ || &l.session->model_!=&device.model() || !l.pool || !l.input)
+      throw std::invalid_argument("synchronized execution requires matched planned sessions");
+    l.session->validate_frame(*l.input);
+    for(std::size_t j=0;j<i;++j)
+      if (lanes[j].session==l.session) throw std::invalid_argument("duplicate audio session");
+  }
+  if (policy==BatchPolicy::Automatic && device.healthy() &&
+      !device.recommended(lanes.size(),DeviceDeadline::remaining_us())) {
+    std::vector<AudioFrame> cpu;
+    cpu.reserve(lanes.size());
+    for (const auto& l:lanes) {
+      auto& s=*l.session;
+      cpu.push_back(s.process_audio(*l.input,"feat_erb","feat_spec","m",s.executor_.backend(),*l.pool));
+    }
+    output.swap(cpu);
+    return false;
+  }
+  const bool all_gru=policy==BatchPolicy::MetalAllGRU;
+  if (all_gru && !device.full_enabled())
+    throw std::invalid_argument("enable the full GRU path before submitting input");
+  struct Buffers { HushFeatures features; Tensor mask,coefs; };
+  std::vector<Buffers> data(lanes.size());
+  std::vector<HushPlan::Lane> batch(lanes.size());
+  std::vector<AudioFrame> result;
+  result.reserve(lanes.size());
+  for(std::size_t i=0;i<lanes.size();++i) {
+    const auto& l=lanes[i];
+    auto& s=*l.session;
+    auto& b=data[i];
+    b.mask=l.pool->allocate_tensor({1,32});
+    b.coefs=l.pool->allocate_tensor({1,1,64,10});
+    const auto& host=static_cast<const PlannedCPU&>(s.executor_.backend());
+    b.features=s.frontend_.process_planned(*l.input,host.vector_dft(),host.fast_analysis());
+    batch[i]={s.plan_.get(),b.features.erb.data<float>(),b.features.df.data<float>(),
+              b.mask.data<float>(),b.coefs.data<float>(),b.features.spectrum.data<float>(),
+              b.features.spectrum.data<float>(),&s.df_history_};
+  }
+  const bool used=HushPlan::run_synchronized(batch,device,all_gru,plan);
+  for(std::size_t i=0;i<lanes.size();++i) {
+    auto& s=*lanes[i].session;
+    const auto& b=data[i];
+    if(used && all_gru && device.residency()>=3)
+      result.push_back(s.synthesize_planned(b.features.spectrum));
+    else result.push_back(s.render_planned(b.features,b.mask,b.coefs,*lanes[i].pool));
+    ++s.frame_index_;
+    ++s.audio_frames_;
+  }
+  output.swap(result);
+  return used;
+}
+
+void HushStreamSession::advance_history(const AudioFrame& frame) {
+  const auto& host=static_cast<const PlannedCPU&>(executor_.backend());
+  const auto f = frontend_.process_planned(frame,host.vector_dft(),host.fast_analysis());
+  plan_->sync_filter(df_history_);
+  plan_->advance_state(f.erb.data<float>(), f.df.data<float>());
+  // The DF coefficients are stateless. Its four most recent *input*
+  // spectra, including this one, are required by the next full synthesis.
+  constexpr std::size_t row = 2 * 64;
+  df_history_.resize(4 * row, 0.f);
+  std::copy(df_history_.begin() + row, df_history_.end(), df_history_.begin());
+  std::copy_n(f.spectrum.data<float>(), row, df_history_.end() - row);
+  ++audio_frames_;
+}
+#endif
+
+void HushStreamSession::advance_expired(const std::vector<AudioFrame>& frames, MemoryPool& pool,
+                                        bool fast) {
+  if (frames.empty() || frames.size() > 32)
+    throw std::invalid_argument("expected 1..32 expired Hush frames");
+  for (const auto& frame : frames) validate_frame(frame);
+#ifdef __APPLE__
+  if (fast && plan_ && frames.size() > 1) {
+    for (std::size_t i = 0; i + 1 < frames.size(); ++i) advance_history(frames[i]);
+    // A 320/160 synthesis retains exactly the second half of one window.
+    // Its first half is already expired, so the old overlap is never exposed.
+    run_planned({frames.back()}, pool);
+    return;
+  }
+#else
+  (void)fast;
+#endif
+  process_audio_batch(frames, "feat_erb", "feat_spec", "m", executor_.backend(), pool);
+}
+
 void HushStreamSession::set_backend(const Backend& backend) {
   if (&executor_.backend() == &backend) return;
+#ifdef __APPLE__
+  if (plan_) {
+    if (auto* target=dynamic_cast<const PlannedCPU*>(&backend)) {
+      // Both planned executors share the same state representation. A policy
+      // switch must not instantiate a second generic graph on the audio worker.
+      prepare_transforms(*target);
+      if(target->router()) plan_->prepare_shared_input();
+      executor_.set_backend(backend);
+      return;
+    }
+  }
+  leave_plan();
+#endif
   if (trace_) executor_.backend().set_trace_sink(nullptr);
   executor_.set_backend(backend);
+#ifdef __APPLE__
+  enter_plan();
+#endif
   if (trace_) backend.set_trace_sink(active_trace());
 }
 
 void HushStreamSession::set_trace_sink(TraceSink* sink) {
+#ifdef __APPLE__
+  if (sink) leave_plan();
+#endif
   trace_ = sink;
+#ifdef __APPLE__
+  if (!sink) enter_plan();
+#endif
   executor_.set_trace_sink(sink);
   executor_.backend().set_trace_sink(sink);
   if (trace_) trace_->emit("hush.session", "session_ready",
@@ -173,6 +404,9 @@ std::unordered_map<std::string, Tensor> HushStreamSession::process_encoder(
     const std::unordered_map<std::string, Tensor>& inputs,
     MemoryPool& pool,
     OnnxStreamState* stream_state) {
+#ifdef __APPLE__
+  leave_plan();
+#endif
   TraceSpan trace(active_trace(), "hush.encoder", "enc.onnx batch=" + std::to_string(frame_index_));
   std::unordered_map<std::string, Tensor> frame_inputs = inputs;
   for (const std::string& input_name : model_.encoder.inputs) {
@@ -365,6 +599,15 @@ std::vector<AudioFrame> HushStreamSession::process_audio_batch(
     const std::string& mask_output_name,
     const Backend& /*backend*/,
     MemoryPool& pool) {
+#ifdef __APPLE__
+  if (plan_) {
+    if (frames.empty() || frames.size()>32)
+      throw std::invalid_argument("Hush batch must contain 1..32 frames");
+    if (erb_input_name=="feat_erb" && df_input_name=="feat_spec" && mask_output_name=="m")
+      return run_planned(frames,pool);
+    leave_plan();
+  }
+#endif
   trace_batch_enabled_ = frame_index_ < 3 || frame_index_ % (frames.size() > 1 ? 4 : 100) == 0;
   if (trace_) executor_.backend().set_trace_sink(active_trace());
   TraceSpan trace(active_trace(), "hush.batch", "backend=" + std::string(executor_.backend().name()) +
@@ -439,6 +682,9 @@ std::vector<AudioFrame> HushStreamSession::process_audio_batch(
 }
 
 void HushStreamSession::reset() {
+#ifdef __APPLE__
+  if (plan_) plan_->reset();
+#endif
   state_.clear();
   frontend_.reset();
   df_history_.clear();
@@ -449,6 +695,9 @@ void HushStreamSession::reset() {
   frame_index_ = 0;
   audio_frames_ = 0;
   trace_batch_enabled_ = true;
+#ifdef __APPLE__
+  enter_plan();
+#endif
   if (trace_) trace_->emit("hush.session", "session_reset", "new_stream");
 }
 

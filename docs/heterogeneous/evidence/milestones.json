@@ -1,0 +1,244 @@
+{
+  "device": "Apple M5 Pro",
+  "os": "27.3",
+  "low_cpu_sync32": {
+    "auto": {
+      "cpu_ms_per_audio_s": 12.4961,
+      "p99_ms": 17.2415,
+      "combined_mw": 592.5412,
+      "mj_per_audio_s": 18.5566,
+      "late_frames": 64,
+      "gpu_commands": 1204
+    },
+    "vdsp_all": {
+      "cpu_ms_per_audio_s": 2.8167,
+      "p99_ms": 15.9562,
+      "combined_mw": 319.8764,
+      "mj_per_audio_s": 10.0129,
+      "late_frames": 0,
+      "gpu_commands": 1204
+    }
+  },
+  "async": {
+    "trials": 63,
+    "frames": 172200,
+    "enhanced": 172200,
+    "fallback": 0,
+    "missing": 0,
+    "streams_8": [
+      {
+        "policy": "adaptive",
+        "cpu_ms_per_audio_s": 22.353,
+        "mj_per_audio_s": 43.156
+      },
+      {
+        "policy": "cpu",
+        "cpu_ms_per_audio_s": 11.632,
+        "mj_per_audio_s": 74.525
+      }
+    ]
+  },
+  "continuous": {
+    "runs": [
+      {
+        "round": 1,
+        "mode": "unified",
+        "frames": 86800,
+        "enhanced": 86800,
+        "fallback": 0,
+        "missing": 0,
+        "ready_p99_ms": 12.13125,
+        "max_stream_p99_ms": 15.225291,
+        "read_p99_ms": 30.4435,
+        "cpu_ms_per_audio_s": 4.100019585253456,
+        "gpu_batches": 15178,
+        "gpu_takeovers": 6,
+        "gpu_recoveries": 1
+      },
+      {
+        "round": 1,
+        "mode": "cpu",
+        "frames": 86800,
+        "enhanced": 86800,
+        "fallback": 0,
+        "missing": 0,
+        "ready_p99_ms": 10.893875,
+        "max_stream_p99_ms": 14.894541,
+        "read_p99_ms": 30.442625,
+        "cpu_ms_per_audio_s": 7.676127880184332,
+        "gpu_batches": 0,
+        "gpu_takeovers": 0,
+        "gpu_recoveries": 0
+      },
+      {
+        "round": 2,
+        "mode": "unified",
+        "frames": 86800,
+        "enhanced": 86800,
+        "fallback": 0,
+        "missing": 0,
+        "ready_p99_ms": 12.305458,
+        "max_stream_p99_ms": 14.530583,
+        "read_p99_ms": 30.44875,
+        "cpu_ms_per_audio_s": 4.056187788018433,
+        "gpu_batches": 15145,
+        "gpu_takeovers": 6,
+        "gpu_recoveries": 1
+      },
+      {
+        "round": 2,
+        "mode": "cpu",
+        "frames": 86800,
+        "enhanced": 86800,
+        "fallback": 0,
+        "missing": 0,
+        "ready_p99_ms": 10.891666,
+        "max_stream_p99_ms": 14.593125,
+        "read_p99_ms": 30.441208,
+        "cpu_ms_per_audio_s": 7.612774193548387,
+        "gpu_batches": 0,
+        "gpu_takeovers": 0,
+        "gpu_recoveries": 0
+      },
+      {
+        "round": 3,
+        "mode": "unified",
+        "frames": 86800,
+        "enhanced": 86800,
+        "fallback": 0,
+        "missing": 0,
+        "ready_p99_ms": 12.234542,
+        "max_stream_p99_ms": 15.075083,
+        "read_p99_ms": 30.444917,
+        "cpu_ms_per_audio_s": 4.032173963133641,
+        "gpu_batches": 15180,
+        "gpu_takeovers": 6,
+        "gpu_recoveries": 1
+      },
+      {
+        "round": 3,
+        "mode": "cpu",
+        "frames": 86800,
+        "enhanced": 86800,
+        "fallback": 0,
+        "missing": 0,
+        "ready_p99_ms": 10.882042,
+        "max_stream_p99_ms": 14.47625,
+        "read_p99_ms": 30.439459,
+        "cpu_ms_per_audio_s": 7.646525345622119,
+        "gpu_batches": 0,
+        "gpu_takeovers": 0,
+        "gpu_recoveries": 0
+      }
+    ],
+    "device": "Apple M5 Pro",
+    "os": "27.3",
+    "stage_ms": 2000,
+    "observed": {
+      "gpu_batches": 45503,
+      "max": 15,
+      "histogram": {
+        "1": 7316,
+        "2": 7371,
+        "3": 3151,
+        "4": 3793,
+        "5": 4817,
+        "6": 9012,
+        "7": 7536,
+        "8": 2272,
+        "9": 231,
+        "11": 1,
+        "12": 1,
+        "13": 1,
+        "15": 1
+      }
+    }
+  },
+  "tensorops": {
+    "stage_count": 18,
+    "scope": "Medians of per-trial timings. Counts are totals. Stage CPU/GPU cover clock intervals; audio follows releases. Actual widths use one entry per executed batch. Width GPU us is the mean per GPU command, execution us the mean per batch. Width P99 covers associated output frames. No CPU apportionment by batch.",
+    "ticks": 80,
+    "whole": {
+      "auto": {
+        "rounds": 3,
+        "cpu_ms_per_audio_s": 2.021129,
+        "average_cpu_cores": 0.079661,
+        "ready_p99_ms": 18.889667,
+        "read_p99_ms": 34.939458,
+        "max_stream_p99_ms": 19.650625,
+        "goodput_fps": 3941.330383,
+        "gpu_us": 704077.749997,
+        "gpu_batch_wall_us": 2453755.92,
+        "frames": 170400,
+        "enhanced": 170400,
+        "fallback": 0,
+        "missing": 0,
+        "cpu_batches": 0,
+        "gpu_batches": 4323,
+        "shader_batches": 2400,
+        "tensor_gru_batches": 1440,
+        "tensor_full_batches": 483,
+        "max_abs_error": 2.1904706954956055e-06
+      },
+      "shader": {
+        "rounds": 3,
+        "cpu_ms_per_audio_s": 1.972588,
+        "average_cpu_cores": 0.077742,
+        "ready_p99_ms": 19.164209,
+        "read_p99_ms": 34.975084,
+        "max_stream_p99_ms": 19.602042,
+        "goodput_fps": 3940.852522,
+        "gpu_us": 810078.791779,
+        "gpu_batch_wall_us": 2523308.737,
+        "frames": 170400,
+        "enhanced": 170400,
+        "fallback": 0,
+        "missing": 0,
+        "cpu_batches": 0,
+        "gpu_batches": 4323,
+        "shader_batches": 4323,
+        "tensor_gru_batches": 0,
+        "tensor_full_batches": 0,
+        "max_abs_error": 2.1904706954956055e-06
+      },
+      "change_pct": {
+        "cpu_ms_per_audio_s": 2.461,
+        "gpu_us": -13.085,
+        "gpu_batch_wall_us": -2.756,
+        "ready_p99_ms": -1.433
+      }
+    }
+  },
+  "ane_64_streams_30s": [
+    {
+      "path": "shader",
+      "passed": true,
+      "cpu_ms_per_audio_s": 1.4629015624999993,
+      "wall_us": 2351.7334671776075,
+      "state": 0,
+      "projection": 0,
+      "raw": 2.5719404220581055e-05,
+      "protected": 2.1904706954956055e-06,
+      "ready_p99_ms": 16.201416,
+      "late_frames": 0,
+      "ane_mw": 0.6140031677834138,
+      "gpu_mw": 208.76104275072996,
+      "coverage": 0.9227556162806335
+    },
+    {
+      "path": "rnn",
+      "passed": false,
+      "cpu_ms_per_audio_s": 1.7673958333333337,
+      "wall_us": 1616.4917434188603,
+      "state": 0.17078709602355957,
+      "projection": 0.15132617950439453,
+      "raw": 0.005190037190914154,
+      "protected": 0.0005365144461393356,
+      "ready_p99_ms": 15.997875,
+      "late_frames": 0,
+      "ane_mw": 140.2270195041652,
+      "gpu_mw": 2.4325092246549525,
+      "coverage": 0.9316986882028173
+    }
+  ]
+}

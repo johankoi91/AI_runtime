@@ -173,7 +173,7 @@ const lessons = [
     controls:[{id:"input",label:"教学输入 x",min:-1,max:1,step:.1,value:.5,unit:""},{id:"lbr",label:"重置门位置",options:[["0","LBR=0：先重置再线性"],["1","LBR=1：先线性再重置"]],value:"0"}],
     takeaway:"重置门、更新门、两个 bias 的位置都不能写反；CPU/Metal 同错也可能互相对齐。",
     implementation:"Hush ONNX GRU 实际由 OnnxExecutor 的 CPU run_gru_step 执行，支持两种 LBR。基础 MetalBackend GRU 与该路径不同，不能混用验收结论。",
-    sources:["src/onnx_executor.cpp","docs/hush-audio-validation.md"],
+    sources:["src/onnx_executor.cpp","tests/verify_hush_reference.py"],
     quiz:{question:"z≈1 时，h 更接近谁？",choices:["新的候选 n","旧的 h_prev","必然为 0"],answer:1,reason:"h=z·h_prev+(1−z)·n。z 接近 1 时，旧 hidden 的权重更大。"}
   },
   {
@@ -285,7 +285,7 @@ const lessons = [
     controls:[{id:"compute",label:"教学 32 帧批处理耗时",min:32,max:640,step:16,value:80,unit:"ms"}],
     takeaway:"计算对齐 ≠ 实时延迟达标 ≠ 音质合格。背景声也像人声，模型本身仍可能误抑制主讲。",
     implementation:"数值以 ONNX Runtime / NumPy 独立参考验证；benchmark 必须标明批大小和计时范围；App 用 Raw / Mixed / Enhanced 对照。这里的性能数字全是教学参数。",
-    sources:["tests/verify_hush_reference.py","apps/hush_benchmark.cpp","docs/hush-audio-validation.md"],
+    sources:["tests/verify_hush_reference.py","apps/hush_benchmark.cpp","docs/runtime-from-zero/08-testing-and-boundaries.md"],
     quiz:{question:"32 帧包含 320 ms 音频，整批耗时 80 ms。能否说单帧请求 2.5 ms 返回？",choices:["可以，80/32=2.5","不能，那是摊销成本，缺少单帧延迟证据","只能看声音是否变小"],answer:1,reason:"整批吞吐可达 4 倍实时，摊销每帧 2.5 ms；但请求需收齐批次并执行，响应延迟不是摊销值。"}
   }
 ];

@@ -67,6 +67,13 @@ class Tensor {
   // 判断当前 layout 是否是标准连续布局。
   bool is_contiguous() const;
 
+  // Check a linear range before forming an address from an external buffer.
+  // Compare in elements so even an untrusted large offset cannot wrap.
+  bool has_storage_for(std::size_t elements) const {
+    const auto capacity = buffer_.bytes / dtype_size(dtype_);
+    return buffer_.data && offset_elements_ <= capacity && elements <= capacity - offset_elements_;
+  }
+
   template <typename T>
   T* data() {
     // data<T>() 会把“底层字节地址 + 元素偏移”转换成真正的类型化指针。

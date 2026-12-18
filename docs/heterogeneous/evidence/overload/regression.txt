@@ -1,0 +1,2 @@
+workers=1 catchup_batches=453 gpu=76 steps=800 max_width=8 max_abs=2.98023e-08
+workers=2 catchup_batches=651 gpu=29 steps=800 max_width=8 max_abs=2.98023e-08

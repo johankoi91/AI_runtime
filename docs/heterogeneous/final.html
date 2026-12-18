@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>声流 Runtime 1.5 · Hush 实时推理实测</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f6f7f3;--ink:#112d30;--sub:#445f61;--line:#c6d5d2;--teal:#006b5d;--mint:#a8edd0;--warn:#944616;--space:clamp(16px,2.4vw,42px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:clamp(16px,1.42vw,26px)/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{max-width:1780px;width:92%;margin:auto}
+header,footer,.brand,nav,.meta,.headline,.hero,.series{display:flex;align-items:center}
+header,footer,.meta,.headline{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding:clamp(13px,2vh,30px) 0;gap:14px}
+.brand{gap:12px;font-size:1.16em;font-weight:700;white-space:nowrap}
+.brand svg{width:1.8em;height:1.8em}
+nav{gap:5px}
+button{border:0;color:var(--ink);background:none;font:inherit;font-size:.92em;font-weight:600;border-radius:8px;min-height:44px;padding:.52em 1.04em;cursor:pointer}
+button:hover{background:#e0ebe7}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:focus-visible{outline:3px solid #ae531c;outline-offset:3px}
+main{min-height:calc(100svh - 9em);display:grid;align-items:center}
+section{min-width:0;padding:clamp(18px,3.4vh,50px) 0}
+[hidden]{display:none!important}
+h1,h2,p,dl,dt,dd,figure{margin:0}
+.meta{gap:8px;flex-wrap:wrap;font-size:.83em;font-weight:600;color:var(--teal);letter-spacing:.045em}
+.meta span:last-child{color:var(--sub)}
+h1{font-size:clamp(30px,3.4vw,64px);line-height:1.22;letter-spacing:-.035em;margin:.32em 0 .28em;text-wrap:balance}
+h2{font-size:1.19em;line-height:1.33}
+.lead{font-size:1.04em;color:var(--sub)}
+.flow{display:grid;grid-template-columns:1fr 5% 1.98fr 5% 1fr;align-items:center;margin:var(--space) 0}
+.node{padding:1.05em;min-width:0}
+.node:first-child{padding-left:0}
+.node:last-child{padding-right:0}
+.node .tag{font-size:.84em;color:var(--teal);font-weight:650}
+.node h2{margin:.2em 0 .65em}
+.node p{color:var(--sub);line-height:1.72}
+.gpu{background:var(--ink);color:white;border-radius:15px;padding:1.15em 1.32em}
+.gpu .tag,.gpu dt{color:var(--mint)}
+.gpu dl>div{border-top:1px solid #466164;padding:.5em 0;display:flex;align-items:baseline;gap:.72em;font-size:.93em}
+.gpu dt{font-weight:600;min-width:5.7em}
+.gpu dl>div:last-child{padding-bottom:0}
+.gpu em{font-style:normal;font-size:.84em;color:#d3e7e4;display:block}
+.arrow{position:relative;height:2px;margin:0 13%;background:var(--teal)}
+.arrow:after{content:"";position:absolute;right:0;top:50%;width:10px;height:10px;border-top:2px solid var(--teal);border-right:2px solid var(--teal);transform:translateY(-50%) rotate(45deg)}
+.note{border-left:4px solid var(--teal);padding-left:1em;color:var(--sub);font-size:.94em}
+.note strong{color:var(--ink)}
+.hero{justify-content:space-between;gap:var(--space);margin:var(--space) 0;align-items:stretch}
+.compare{flex:1;min-width:0;background:#e7eeeb;border-radius:15px;padding:1em 1.4em}
+.compare.current{background:var(--ink);color:#fff}
+.compare.current .number{color:var(--mint)}
+.number{font-size:clamp(65px,7.3vw,136px);line-height:1.1;letter-spacing:-.055em;font-weight:700}
+.unit{font-size:.34em;font-weight:500;letter-spacing:0}
+.series{gap:1em;font-size:.9em;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:.88em;padding-top:.65em}
+.current .series{border-color:#466164}
+.change{align-self:center;text-align:center;color:var(--teal);font-size:.88em}
+.change b{display:block;font-size:2.15em;letter-spacing:-.04em}
+.change .arrow{margin:1em 0}
+.block{display:grid;grid-template-columns:1.14fr 1fr;gap:var(--space);margin:var(--space) 0}
+.block>div{padding:1.2em 1.35em;border-radius:15px;background:#fff;border:1px solid var(--line)}
+.block .tag{display:block;color:var(--teal);font-size:.84em;font-weight:650;margin-bottom:.4em}
+.block .historical .tag{color:var(--warn)}
+.block .number{font-size:clamp(50px,5.1vw,96px);color:var(--teal);margin:.11em 0}
+.block small,.hint{font-size:.86em;color:var(--sub)}
+.pairs{display:flex;border-top:1px solid var(--line);padding-top:.67em;margin-top:.7em;gap:1.1em;flex-wrap:wrap}
+.pairs b{font-size:1.18em;display:block}
+.comparison{margin:.7em 0}
+.headline{gap:8px;flex-wrap:wrap;font-weight:600;font-size:.92em}
+.headline b{font-size:1.24em}
+.track{height:.53em;margin:.15em 0 .66em;background:#e4eceb}
+.track i{display:block;height:100%;background:#7b9497}
+.track.accent i{background:var(--teal)}
+footer{padding:1em 0;border-top:1px solid var(--line);gap:10px;flex-wrap:wrap;font-size:.8em;color:var(--sub)}
+@media(max-width:980px){.gpu dl>div{display:block}.node{padding:.8em}.flow{grid-template-columns:1fr 4% 1.86fr 4% 1fr}.block>div{padding:1em}.change b{font-size:1.6em}}
+@media(max-width:760px){
+  header{flex-direction:column;align-items:stretch}.brand{font-size:1.08em}nav{justify-content:space-between}
+  button{font-size:clamp(13px,3.8vw,16px);padding:.55em .42em;flex:auto}
+  .meta{font-size:.75em}.flow,.block,.hero{display:flex;flex-direction:column;align-items:stretch}
+  .node:not(.gpu){padding:0}.node h2{margin-bottom:.2em}
+  .arrow{width:22px;margin:19px auto;transform:rotate(90deg)}
+  .change{display:flex;gap:.5em;align-items:center}.change .arrow{display:none}
+  .compare{padding:1em}.series{gap:.5em}.pairs{gap:1em}.keys{display:none}
+}
+@media print{
+  @page{size:landscape;margin:12mm}
+  body{font-size:13pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  header,footer,nav{display:none}
+  main{display:block;min-height:0;width:100%}
+  section[hidden],section{display:block!important;break-after:page;break-inside:avoid}
+  section:last-child{break-after:auto}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><g stroke="#006b5d" stroke-linecap="round" stroke-width="4"><path d="M4 17v6m8-14v22m8-27v32m8-23v14m8-10v6"/></g></svg>
+    声流 Runtime 1.5
+  </div>
+  <nav aria-label="展示内容">
+    <button type="button" aria-pressed="true" aria-controls="flow">计算路径</button>
+    <button type="button" aria-pressed="false" aria-controls="recovery">过载恢复</button>
+    <button type="button" aria-pressed="false" aria-controls="capacity">容量与对照</button>
+  </nav>
+</header>
+<main>
+  <section id="flow" aria-labelledby="t1">
+    <div class="meta"><span>01　HushRuntime · FP32</span><span>完整 GPU 路径</span></div>
+    <h1 id="t1">从卷积到深度滤波，一次 Metal 提交</h1>
+    <p class="lead">每路每 10 ms 输入 160 个采样。调度器按截止时间合批，每路最多取一跳。</p>
+    <div class="flow">
+      <div class="node">
+        <div class="tag">CPU　输入</div>
+        <h2>分帧与频谱分析</h2>
+        <p>16 kHz 单声道<br>320 点加窗变换<br>提取并归一化特征</p>
+      </div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="node gpu">
+        <div class="tag">同一块 GPU　一个命令缓冲区</div>
+        <h2>每路独立保存模型历史</h2>
+        <dl>
+          <div><dt>Shader</dt><dd>编码器卷积、两路特征融合</dd></div>
+          <div><dt>五层 GRU</dt><dd>Shader 执行门控、激活和状态更新</dd></div>
+          <div><dt>TensorOps</dt><dd>可接手 GRU 矩阵和末端投影<em>根据实际批量、耗时与预算选用</em></dd></div>
+          <div><dt>Shader</dt><dd>解码卷积、掩码、深度滤波</dd></div>
+        </dl>
+      </div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="node">
+        <div class="tag">CPU　输出</div>
+        <h2>合成与按序交付</h2>
+        <p>校验并提交新状态<br>逆变换、重叠相加<br>主讲保护与交付</p>
+      </div>
+    </div>
+    <p class="note"><strong>默认软件就绪期限 30 ms。</strong>GPU 故障时，CPU 用上一次有效状态接管。增强迟到时按约定交付静音或对齐原声，迟到结果不补播。</p>
+  </section>
+  <section id="recovery" hidden aria-labelledby="t2">
+    <div class="meta"><span>02　同机三轮对照</span><span>128 → 768 → 128 路 · 每段 3 秒</span></div>
+    <h1 id="t2">负载回落后，多久恢复按时增强？</h1>
+    <p class="lead">峰值最后 120 ms，宿主声明 GPU 忙。回到 128 路时解除限制，开始计时。</p>
+    <div class="hero">
+      <div class="compare">
+        <h2>修复前 · 恢复时间中位数</h2>
+        <div class="number">1,520<span class="unit"> ms</span></div>
+        <div class="series"><span>三轮实测</span><span>1,520 / 1,690 / 1,500 ms</span></div>
+      </div>
+      <div class="change">恢复时间缩短<b>96.1%</b><div class="arrow" aria-hidden="true"></div></div>
+      <div class="compare current">
+        <h2>修复后 · 恢复时间中位数</h2>
+        <div class="number">60<span class="unit"> ms</span></div>
+        <div class="series"><span>三轮实测</span><span>60 / 60 / 60 ms</span></div>
+      </div>
+    </div>
+    <p class="note"><strong>恢复判据</strong>　从解除限制到全部保留会话开始连续 1 秒按时增强。已无法赶上期限时，调度器保留就绪批量追赶历史，同时给仍能按时的流留出位置。</p>
+  </section>
+  <section id="capacity" hidden aria-labelledby="t3">
+    <div class="meta"><span>03　两项独立实验</span><span>每路连续 30 秒 · 错峰输入 · 每批最多 128 路</span></div>
+    <h1 id="t3">1,024 路，后 20 秒全部按时增强</h1>
+    <div class="block">
+      <div>
+        <span class="tag">修复后 · 声流 1,024 路压力测试</span>
+        <h2>就绪 P99</h2>
+        <div class="number">11.34<span class="unit"> ms</span></div>
+        <p>全程 307.2 万帧，按时增强率 99.495%。</p>
+        <div class="pairs">
+          <div><small>前 10 秒原声回退</small><b>15,510 帧</b></div>
+          <div><small>后 20 秒原声回退</small><b>0 帧</b></div>
+        </div>
+        <div class="hint" style="margin-top:.65em">就绪 P99.9 为 80.31 ms，启动期仍有迟到。</div>
+      </div>
+      <div class="historical">
+        <span class="tag">修复前 · 256 路同机对照</span>
+        <h2>每音频秒的进程 CPU 时间</h2>
+        <div class="comparison">
+          <div class="headline">声流 · Metal <b>0.779 ms</b></div>
+          <div class="track accent" aria-hidden="true"><i style="width:18.38%"></i></div>
+          <div class="headline">ONNX Runtime · Core ML <b>4.239 ms</b></div>
+          <div class="track" aria-hidden="true"><i style="width:100%"></i></div>
+        </div>
+        <p class="hint">ONNX Runtime 1.32.0 启用 Core ML，部分节点由 CPU 执行。</p>
+        <p class="hint" style="margin-top:.6em">vLLM 与 Metal 插件均为 0.35.0。插件已激活，436 个注册架构中未列 Hush，无原生推理成绩。</p>
+      </div>
+    </div>
+    <p class="note"><strong>测试范围</strong>　已上调流数和批量上限。实测使用合成音频，迟到时交付对齐原声。短时结果不能推断长期稳定容量。</p>
+  </section>
+</main>
+<footer><span>M5 Pro Mac mini　·　macOS 27.3　·　2026 年 12 月 17 日</span><span class="keys">←　→　切换页面</span></footer>
+<script>
+const buttons = Array.from(document.querySelectorAll('nav button'));
+function select(index) {
+  buttons.forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(i === index));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = i !== index;
+  });
+}
+buttons.forEach((button, index) => button.addEventListener('click', () => select(index)));
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const current = buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true');
+  const index = {ArrowRight:(current+1)%3, ArrowLeft:(current+2)%3, Home:0, End:2}[event.key];
+  if (!Number.isInteger(index)) return;
+  event.preventDefault();
+  select(index);
+  buttons[index].focus();
+});
+</script>
+</html>

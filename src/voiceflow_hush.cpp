@@ -56,6 +56,23 @@ void Hush::process(PCM& samples, const Backend& backend, MemoryPool& pool) {
   pending_ = true;
 }
 
+bool Hush::advance_expired(const PCM& samples, const Backend& backend) {
+#ifdef __APPLE__
+  // Both the speech guard and a recorder need the actual synthesized audio.
+  if (!pending_ || protect_ || observe_model_) return false;
+  session_.set_backend(backend);
+  if (!session_.uses_static_plan()) return false;
+  session_.advance_history(AudioFrame::mono_16k({samples.begin(), samples.end()}));
+  ++session_.frame_index_;
+  previous_ = samples;
+  return true;
+#else
+  (void)samples;
+  (void)backend;
+  return false;
+#endif
+}
+
 bool Hush::finish(PCM& samples, const Backend& backend, MemoryPool& pool) {
   if (!pending_) return false;
   samples.fill(0);

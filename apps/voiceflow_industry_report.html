@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none';base-uri 'none';form-action 'none'">
+<title>声流 Runtime · ONNX Runtime 实测对照</title>
+<style>
+:root{--bg:#09121e;--panel:#111f30;--edge:#32475d;--ink:#f1f6fc;--muted:#b1c3d7;--mint:#6ee6b8;--blue:#91bcff;--gold:#ffc16c;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1192px,94%);margin:auto;padding:24px 0 40px}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,33px);letter-spacing:-.03em}h2{font-size:18px}
+header,.tools,.row,.group{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--edge);padding-bottom:16px;margin-bottom:18px}
+header b,.accent{color:var(--mint)}header b{letter-spacing:.04em}
+header svg{vertical-align:middle;margin-right:10px;width:38px;height:35px}
+p,header span,small{color:var(--muted);font-size:14px}
+.tools{margin:16px 0}.group{gap:4px;justify-content:flex-start}
+button,select{min-height:44px;font:inherit;font-size:14px;border-radius:8px;padding:0 14px;cursor:pointer;color:var(--muted);background:transparent;border:1px solid transparent}
+button[aria-pressed=true]{background:#193d3a;color:var(--mint);border-color:#387765}
+select{background:var(--panel);border-color:var(--edge);color:var(--ink)}
+button:hover,select:hover{border-color:var(--blue);color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+section{background:var(--panel);border:1px solid var(--edge);border-radius:15px;padding:18px 22px;margin-bottom:16px}
+.group{gap:6px}.tools{margin:20px 0}
+h1{margin-bottom:6px;text-wrap:balance}h2{font-size:20px}
+.good{color:var(--mint)}.bad{color:var(--gold)}.sub{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:14px 8px;text-align:right;vertical-align:middle}
+th{font-size:13px;font-weight:500;color:var(--muted)}
+td{border-top:1px solid var(--edge);font:15px/1.5 var(--mono)}
+th:first-child,td:first-child{padding-left:0;text-align:left;width:225px}
+td:first-child,td:last-child{font:600 14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+td small{display:block;font:12px/1.6 var(--mono);margin-top:2px}
+td:last-child,th:last-child{padding-right:0}
+.rail{height:9px;background:var(--bg);border-radius:5px;overflow:hidden;min-width:52px;flex:1}
+.rail i{display:block;height:100%;border-radius:inherit;background:var(--blue)}
+.rail .voiceflow{background:var(--mint)}.rail .ort_coreml{background:#c6a7ff}
+.metric{display:flex;align-items:center;gap:12px}.metric b{min-width:72px}
+.metric-col{width:25%}
+.note{font-size:14px;color:var(--gold);margin:6px 0;overflow-wrap:anywhere}
+.note:empty{display:none}
+#reading{font-size:16px;color:var(--ink);margin:8px 0}
+#reading,#method p,#device,.engine{overflow-wrap:anywhere}
+.engine{display:block;min-width:0}
+.engine small{font:13px/1.5 var(--mono);color:var(--muted)}
+details{border-top:1px solid var(--edge);margin-top:16px}
+summary{color:var(--blue);padding:12px 0;cursor:pointer;min-height:44px;font-size:14px}
+summary:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+#method{display:grid;gap:8px}#method p{max-width:95ch}#trace{overflow-wrap:anywhere;font:12px var(--mono)}
+#runs td:first-child{width:232px}#runs td:last-child{font-size:13px;max-width:205px}
+#runs td{padding:10px 5px}
+@media(max-width:1090px){
+ section{padding:16px}
+ table,tbody{display:block}thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ tr{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--edge);padding:14px 0}
+ td,td:first-child,#runs td,#runs td:first-child{border:0;text-align:left;width:auto;min-width:0;padding:0;overflow-wrap:anywhere}
+ td:first-child{grid-column:1/-1;font-size:16px}td[data-label]:before{content:attr(data-label);display:block;color:var(--muted);font:13px/1.6 -apple-system,sans-serif}
+ .meter{grid-column:1/-1}.metric b{text-align:right}.row{gap:4px}table{margin-top:12px}#runs td:last-child{max-width:none;grid-column:1/-1}
+}
+@media(max-width:560px){
+ header,.tools{gap:8px}main{width:92%;padding-top:15px}
+ .group{gap:3px}button{padding:0 9px}tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #rounds{width:100%}#rounds button{flex:1;padding:0 3px;white-space:nowrap;font-size:13px}
+ .tools{margin:14px 0}td{font-size:14px}td small{font-size:12px}
+ #reading{font-size:15px}
+}
+</style>
+<main>
+<header><b><svg viewBox="0 0 44 36" aria-hidden="true"><path d="M2 16v4m8-11v18m8-24v30m8-22v14m8-18v22m8-14v6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>声流 Runtime</b><span id="device"></span></header>
+<h1 id="headline">声流 HushPlan 与 ONNX Runtime 的同机对照</h1>
+<p id="scope"></p>
+<p>各引擎使用相同的 Hush 权重和输入，共用声流调度、音频前后处理及 30 ms 交付预算。整链交付和模型计算分别计时。</p>
+<div class="tools">
+<div class="group" id="loads" role="group" aria-label="并发会话数"><button value="1">单路</button><button value="8">8 路</button></div>
+<div class="group" id="rounds" role="group" aria-label="轮次"><button value="0">三轮中位数</button><button value="1">第 1 轮</button><button value="2">第 2 轮</button><button value="3">第 3 轮</button></div>
+</div>
+<section>
+<div class="row"><h2 id="pacedTitle">实时语音交付</h2><small>CPU 毫秒 / 输入音频秒 · 越低越好</small></div>
+<p id="reading" role="status"></p>
+<div id="paced"></div>
+<div id="pacedNotes" class="note"></div>
+<p id="gate"></p>
+<details><summary>查看三轮交付、启动和精度明细</summary><div id="runs"></div>
+<p>表中单列建会话和预热耗时。各引擎的模型加载与编译范围可能不同，不能据此推算完整冷启动耗时。原始、保护后两列为相对参考实现的最大音频绝对误差。按时率和 P99 同时检查整体和每条流。</p></details>
+</section>
+<section>
+<div class="row"><h2>单步模型图</h2><small id="shape"></small></div>
+<p>使用固定的语音特征，按顺序运行编码器和两条解码器。此项不随并发路数变化。</p>
+<div id="graph"></div><div id="graphNotes" class="note"></div>
+<p id="accuracy"></p>
+</section>
+<div id="method">
+<p id="selection"></p>
+<p>进程 CPU 时间包含全部线程的用户态与内核态时间，分母为各路有效音频总秒数。就绪 P99 从计划释放计到结果可用，包含排队、模型固有延迟和音频重建，不含声卡与网络。回退使用对齐原声。</p>
+<p>ONNX Runtime 的 CPUExecutionProvider 在 CPU 上执行。CoreMLExecutionProvider 可将支持的计算交给 Core ML，其余节点仍可由 CPU 执行。Core ML 的硬件选择由系统决定，执行提供程序名称不能证明神经网络引擎（ANE）实际参与了计算。</p>
+<p>测试使用单台 Mac 和固定 Hush 语音模型，不含后台任务。测量结果只适用于本次输入、设备和线程配置。</p>
+<p id="trace"></p>
+</div>
+</main>
+<script type="application/json" id="data">__INDUSTRY_DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), report=JSON.parse($('data').textContent);
+
+const providers={ort_cpu:'CPUExecutionProvider',ort_coreml:'CoreMLExecutionProvider'};
+const names={voiceflow:'声流 HushPlan',
+  ort_cpu:'ONNX Runtime（CPUExecutionProvider）',ort_coreml:'ONNX Runtime（CoreMLExecutionProvider）'};
+$('scope').textContent='声流使用 Hush 静态执行计划。下方可切换单路和 8 路负载，查看三轮中位数或任一轮实测。';
+function label(engine,roundNumber){
+  const span=document.createElement('span');span.className='engine';
+  span.textContent=(roundNumber?'第 '+roundNumber+' 轮　':'')+(engine==='voiceflow'?names.voiceflow:'ONNX Runtime');
+  if(providers[engine]){
+    const provider=document.createElement('small');
+    provider.textContent=providers[engine];
+    span.append(provider);
+  }
+  return span;
+}
+function verdictText(ok,text){
+  const span=document.createElement('span');
+  span.className=ok?'good':'bad';span.textContent=text;return span;
+}
+const reasons={queue_full:'队列满，提前停止',model_accuracy:'原始音频超差',enhanced_accuracy:'保护后音频超差',
+  coverage:'按时增强率不足',missing:'有音频缺失',p99:'就绪 P99 超限',mask_error:'掩码超差',coefs_error:'滤波系数超差'};
+const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
+const exp=v=>Number.isFinite(v)?v.toExponential(2):'—';
+let load=1,round=0;
+function describe(row){
+  if(!row.complete)return '队列满，已接收 '+row.accepted_ticks+' / '+row.planned_ticks+' 个输入时刻后停止';
+  if(row.passed)return '通过';
+  return [...new Set(row.reasons.map(k=>reasons[k.replace(/^stream_\d+_/,'')]||'未通过'))].join('、');
+}
+function table(id,labels,rows,metric=false){
+  const root=document.createElement('table');root.setAttribute('aria-label',id==='graph'?'模型图测量':id==='runs'?'各轮明细':'实时测量');
+  const head=root.createTHead().insertRow(),body=root.createTBody();
+  labels.forEach((label,i)=>{const th=document.createElement('th');th.scope='col';th.textContent=label;if(i===1&&metric)th.className='metric-col';head.append(th)});
+  for(const row of rows){
+    const tr=body.insertRow();
+    row.forEach((value,i)=>{const td=tr.insertCell();if(i)td.dataset.label=labels[i];if(i===1&&metric)td.className='meter';td.append(value)});
+  }
+  $(id).replaceChildren(root);
+}
+function selected(d,graph){
+  const all=graph?d.graphs:d.runs.filter(x=>x.sessions===load);
+  return d.engines.map(engine=>{
+    const rows=all.filter(x=>(graph?x.engine:x.policy)===engine);
+    const agg=(graph?d.aggregate.graphs:d.aggregate.paced[load])[engine];
+    const row=rows.find(x=>x.round===round);
+    const val=k=>round?row[k]:agg[k]?.median;
+    const metric=(k,n=2)=>fmt(val(k),n);
+    const ok=round?row.passed:agg.passed_all;
+    const mark=verdictText(ok,round?(row.passed?'通过':row.complete?'未通过':'提前停止'):agg.passed_rounds+' / '+d.rounds);
+    const details=(round?[row]:rows).filter(x=>!x.passed).map(x=>'第 '+x.round+' 轮'+describe(x));
+    const notes=details.length?names[engine]+' · '+details.join('，'):'';
+    return {engine,val,metric,ok,mark,notes,agg};
+  });
+}
+function meter(x,key,max){
+  const v=x.val(key),stats=x.agg[key];
+  if(!Number.isFinite(v))return verdictText(false,round?'本轮未完成':'完成 '+x.agg.completed+' / 3 轮');
+  const box=document.createElement('div'),metric=document.createElement('div'),rail=document.createElement('div');
+  const bar=document.createElement('i'),value=document.createElement('b');
+  metric.className='metric';rail.className='rail';rail.setAttribute('aria-hidden','true');
+  bar.className=x.engine;bar.style.width=100*v/max+'%';value.textContent=fmt(v);
+  rail.append(bar);metric.append(rail,value);box.append(metric);
+  if(!round){
+    const range=document.createElement('small');
+    range.textContent=fmt(stats.min)+' – '+fmt(stats.max);box.append(range);
+  }
+  return box;
+}
+function render(){
+  const d=report,t=d.thresholds,rt=selected(d,false),graph=selected(d,true);
+  const cpu='cpu_ms_per_audio_s',step='wall_us_per_step';
+  const largest=(rows,k)=>Math.max(1,...rows.map(x=>x.val(k)||0));
+  const rtMax=largest(rt,cpu),graphMax=largest(graph,step);
+  for(const [id,v] of [['rounds',round],['loads',load]])
+    for(const b of $(id).children)b.setAttribute('aria-pressed',b.value===String(v));
+  $('device').textContent=d.device+'　macOS '+d.os+'　ONNX Runtime '+d.ort_version;
+  $('pacedTitle').textContent=(load===1?'单路':'8 路')+'实时语音交付';
+  const measured=rt.filter(x=>Number.isFinite(x.val(cpu))).sort((a,b)=>a.val(cpu)-b.val(cpu));
+  const windowName=round?'第 '+round+' 轮':'三轮';
+  const best=measured[0];
+  $('reading').textContent=best?(round?windowName+'完成的路径中，':'完成三轮的路径中，')+names[best.engine]+' 的 CPU 时间最低，为 '+best.metric(cpu)+' ms/s'+(round?(best.ok?'，本轮达标。':'，本轮未达标。'):'，达标 '+best.agg.passed_rounds+' / 3 轮。'):'本次选择中，没有可比较的完整测量。';
+  const verdict=round?'本轮结果':'达标轮数';
+  table('paced',['引擎与执行提供程序','CPU ms/s','合并 P99 ms','最慢一路 P99 ms','按时增强率','回退 / 缺失帧',verdict],rt.map(x=>[
+    label(x.engine),meter(x,cpu,rtMax),x.metric('p99_ms'),x.metric('max_stream_p99_ms'),
+    Number.isFinite(x.val('enhanced_pct'))?x.metric('enhanced_pct',3)+'%':'—',
+    x.metric('fallback',0)+' / '+x.metric('missing',0),x.mark]),true);
+  $('pacedNotes').textContent=rt.map(x=>x.notes).filter(Boolean).join('。');
+  $('gate').textContent='每路及整体就绪 P99 ≤ '+t.p99_ms+' ms，按时增强率 ≥ '+t.min_enhanced_pct+'%，零缺失。音频最大绝对误差 ≤ '+exp(t.max_abs_error)+'。';
+  const rows=d.runs.filter(r=>r.sessions===load);
+  table('runs',['轮次与引擎','CPU ms/s','建会话 ms','预热 ms','最低增强率','原始误差','保护后误差','结果'],rows.map(r=>[
+    label(r.policy,r.round),fmt(r[cpu]),fmt(r.setup_ms),fmt(r.warmup_ms),r.complete?fmt(r.min_stream_enhanced_pct,3)+'%':'—',
+    exp(r.model_max_error),exp(r.max_error),verdictText(r.passed,describe(r))]));
+  $('shape').textContent=d.graphs[0].steps.toLocaleString('zh-CN')+' 个连续步骤 · 每步耗时越低越好';
+  table('graph',['引擎','平均耗时 μs','CPU μs / 步','P99 μs','掩码误差','系数误差',round?'本轮精度':'精度达标轮数'],graph.map(x=>[
+    label(x.engine),meter(x,step,graphMax),x.metric('cpu_us_per_step'),x.metric('p99_us'),
+    exp(x.val('mask_error')),exp(x.val('coefs_error')),x.mark]),true);
+  $('graphNotes').textContent=graph.map(x=>x.notes).filter(Boolean).join('。');
+  $('accuracy').textContent='平均耗时为该轮模型图的总墙钟时间除以总步数。掩码和深度滤波系数的最大绝对误差均须 ≤ '+exp(t.graph_abs_error)+'。';
+  $('selection').textContent='每轮轮换引擎顺序。'+(round?'当前显示第 '+round+' 轮实测。':'各指标独立取三轮中位数，条形下标注最小值与最大值。')+'未完成三轮时不计算中位数，提前停止不记为零。';
+  $('trace').textContent='原始记录 SHA-256 · '+d.trace_sha256;
+}
+for(const [id,fn] of [['loads',v=>load=+v],['rounds',v=>round=+v]]){
+  for(const b of $(id).children)b.onclick=()=>{fn(b.value);render()};
+}
+render();
+</script>
+</html>

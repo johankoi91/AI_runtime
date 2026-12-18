@@ -1,0 +1,11 @@
+{
+  "ort": "1.23.2",
+  "library_sha256": "92500010659b052368797e30c1841956b0efd699a8061ef8b3b25f27449c86e7",
+  "headers": {
+    "onnxruntime_c_api.h": "71125e66180a991d65c9bdbad4aa20daaa1f7a48c7a5c0fa5f18f250ac839a02",
+    "onnxruntime_cxx_api.h": "08ae3698d11d90590a0a777ad97e58172b8735fcbe27edcc8a7b94aa018e5de9",
+    "onnxruntime_cxx_inline.h": "226f883503ade7299f9474018a070dc94091c1541bcc6d419599eea0c2ee578e",
+    "onnxruntime_ep_c_api.h": "b92778f50c36ecdf53d0344e0129a78b306afed653f81bba8a9597e3e6e9546f",
+    "onnxruntime_float16.h": "6c4db3d1954b266c4febe413351af86cac922e3448538e7e452e51d646e56a4a"
+  }
+}

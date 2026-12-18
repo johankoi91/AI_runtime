@@ -25,6 +25,7 @@ class Hush final : public Processor {
        std::function<void(const PCM&)> observe_model = {});
   StreamSpec spec() const override { return {{16000, 1}, hop, 1}; }
   void process(PCM&, const Backend&, MemoryPool&) override;
+  bool advance_expired(const PCM&, const Backend&) override;
   bool finish(PCM&, const Backend&, MemoryPool&) override;
   void reset() override;
  private:

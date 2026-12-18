@@ -4,12 +4,12 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "runtime/detail/hush_dft.h"
 #include "runtime/kernels.h"
+#include "runtime/detail/hush_dft_accelerate.h"
 
 namespace runtime {
 namespace {
-constexpr float kPi = 3.14159265358979323846f;
-
 float freq_to_erb(float frequency) { return 9.265f * std::log1p(frequency / (24.7f * 9.265f)); }
 float erb_to_freq(float value) { return 24.7f * 9.265f * (std::exp(value / 9.265f) - 1.0f); }
 
@@ -38,23 +38,23 @@ Tensor make_inverse_filterbank(const std::vector<std::size_t>& widths) {
   return Tensor::from_vector({bins, widths.size()}, values);
 }
 
-float vorbis_window(std::size_t index, std::size_t fft_size) {
-  const float phase = 0.5f * kPi * (static_cast<float>(index) + 0.5f) / (fft_size / 2.0f);
-  const float sine = std::sin(phase);
-  return std::sin(0.5f * kPi * sine * sine);
-}
-
 Tensor make_hush_spectrum(const std::vector<float>& window, std::size_t fft_size, std::size_t hop_size) {
+  const auto* table = detail::hush_dft(fft_size);
   const std::size_t bins = fft_size / 2 + 1;
   const float scale = 2.0f * static_cast<float>(hop_size) / static_cast<float>(fft_size * fft_size);
   std::vector<float> values(bins * 2, 0.0f);
   for (std::size_t bin = 0; bin < bins; ++bin) {
     float real = 0.0f, imag = 0.0f;
+#if defined(__clang__)
+    // Preserve the scalar fused accumulations of the direct trigonometric
+    // loop. Clang otherwise rounds vector products before reducing them.
+#pragma clang loop vectorize(disable)
+#endif
     for (std::size_t sample = 0; sample < fft_size; ++sample) {
-      const float value = window[sample] * vorbis_window(sample, fft_size);
-      const float angle = 2.0f * kPi * static_cast<float>(bin * sample) / fft_size;
-      real += value * std::cos(angle);
-      imag -= value * std::sin(angle);
+      const float value = window[sample] * (table ? table->window[sample] : detail::vorbis_window(sample, fft_size));
+      const auto t = table ? table->analysis[bin][sample] : detail::analysis_twiddle(bin, sample, fft_size);
+      real += value * t.cosine;
+      imag -= value * t.sine;
     }
     values[bin * 2] = real * scale;
     values[bin * 2 + 1] = imag * scale;
@@ -101,6 +101,7 @@ HushFrontend::HushFrontend(const HushConfig& config)
       norm_alpha_(std::exp(-static_cast<float>(config.hop_size) /
                            static_cast<float>(config.sample_rate) / config.norm_tau)) {
   config_.validate();
+  detail::hush_dft(config.fft_size);  // Populate before the first audio callback.
   float precision = 1000.0f;
   for (std::size_t digits = 0; digits < 6; ++digits) {
     const float rounded = std::round(norm_alpha_ * precision) / precision;
@@ -139,12 +140,23 @@ std::vector<std::size_t> HushFrontend::make_erb_widths(const HushConfig& config)
 }
 
 HushFeatures HushFrontend::process(const AudioFrame& frame) {
+  return process_planned(frame,false);
+}
+
+HushFeatures HushFrontend::process_planned(const AudioFrame& frame, bool vector_dft, bool fast) {
   if (frame.format().sample_rate != config_.sample_rate || frame.format().channels != 1 ||
       frame.sample_count() != config_.hop_size) throw std::invalid_argument("audio frame does not match Hush frontend configuration");
   std::vector<float> window(config_.fft_size, 0.0f);
   std::copy(history_.begin(), history_.end(), window.begin());
   std::copy(frame.samples().begin(), frame.samples().end(), window.begin() + history_.size());
-  Tensor spectrum = make_hush_spectrum(window, config_.fft_size, config_.hop_size);
+  Tensor spectrum;
+  if (vector_dft && config_.fft_size==320 && config_.hop_size==160) {
+    spectrum=Tensor::empty({1,161,2});
+    if (fast) detail::hush_analysis_320_fast(window.data(),spectrum.data<float>());
+    else detail::hush_analysis_320(window.data(),spectrum.data<float>());
+  } else {
+    spectrum=make_hush_spectrum(window,config_.fft_size,config_.hop_size);
+  }
   Tensor erb = Tensor::empty({1, config_.erb_bands});
   std::size_t offset = 0;
   for (std::size_t band = 0; band < erb_widths_.size(); ++band) {

@@ -40,25 +40,26 @@ OnnxExecutionPlan OnnxExecutionPlan::compile(const OnnxGraph& graph) {
   if (ordered.size() != graph.nodes.size()) throw std::invalid_argument("ONNX graph contains a cycle");
   plan.nodes_ = std::move(ordered);
 
-  for (const auto& node : graph.nodes) {
-    for (const std::string& input : node.inputs) {
-      auto found = std::find_if(plan.value_users_.begin(), plan.value_users_.end(),
-          [&](const auto& item) { return item.first == input; });
-      if (found == plan.value_users_.end()) plan.value_users_.push_back({input, 1});
-      else ++found->second;
-    }
-  }
+  // Count consumers once. Only produced intermediates enter the live set:
+  // graph inputs and initializers cannot retire a slot they never acquired.
   std::unordered_map<std::string, std::size_t> remaining;
-  for (const auto& item : plan.value_users_) remaining[item.first] = item.second;
+  for (const auto& node : graph.nodes)
+    for (const auto& input : node.inputs)
+      if (!input.empty()) ++remaining[input];
+  plan.value_users_.assign(remaining.begin(),remaining.end());
   std::size_t live = 0;
-  for (const PlannedNode& planned : plan.nodes_) {
-    const OnnxNode& node = graph.nodes[planned.graph_index];
-    for (const std::string& input : node.inputs) {
-      auto found = remaining.find(input);
-      if (found != remaining.end() && found->second > 0 && --found->second == 0) --live;
+  for (auto& planned : plan.nodes_) {
+    const auto& node = graph.nodes[planned.graph_index];
+    for (const auto& input : node.inputs) {
+      if (input.empty()) continue;
+      if (--remaining.at(input) == 0 && producer.contains(input) && !plan.is_graph_output(input))
+        --live;
     }
-    for (const std::string& output : node.outputs) {
-      if (remaining.find(output) != remaining.end()) ++live;
+    for (const auto& output : node.outputs) {
+      if (output.empty()) continue;
+      auto it = remaining.find(output);
+      if (it != remaining.end()) planned.output_users += it->second;
+      if (it != remaining.end() || plan.is_graph_output(output)) ++live;
     }
     plan.peak_live_values_ = std::max(plan.peak_live_values_, live);
   }
